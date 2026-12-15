@@ -1385,3 +1385,24 @@ dialog p {
   border-color: #529aff70;
   background: #227aff26;
 }
+
+.decoderTabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-top: 14px;
+  border-radius: 12px;
+  background: #101114;
+}
+.decoderTabs button {
+  flex: 1;
+  padding: 8px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: #aeb5c2;
+  transition: background .2s, color .2s;
+}
+.decoderTabs button[aria-pressed="true"] {
+  color: #fff;
+  background: #254e90;
+}

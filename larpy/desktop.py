@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import platform
 import queue
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -81,13 +82,44 @@ class Bridge:
                 json.dump(state, out, ensure_ascii=False)
             os.replace(out.name, self._state)
 
+    def _compare_decoders(self, model, head):
+        """Use one model at a time and leave Auto calibration untouched."""
+        prompts = [
+            "Explain how a CPU cache works in detail with examples.",
+            "Write a Python function to perform a binary search, then explain its complexity.",
+            "Give Python code for an iterative function reverse(head) that reverses a linked list.",
+        ]
+        engine = self._engine
+        for i, (name, weights) in enumerate([("MLX", None), ("Metal MTP", head)]):
+            engine.mlx.stop()
+            engine.mlx.mtp = weights
+            if engine.cancelled.is_set():
+                raise InterruptedError()
+            caps = engine.verify(model)
+            rows = []
+            for j, prompt in enumerate([prompts[0], *prompts]):
+                label = f"Run {j} of 3" if j else "Warming up"
+                self._events.put(dict(progress=f"{name} · {label}", step=i*4+j))
+                row = engine._generate(model, [dict(role="user", content=prompt)],
+                                       "Balanced", lambda _: None, caps, 128 if j else 16, True)
+                if j:
+                    if not row["seconds"] or row["first"] is None:
+                        raise RuntimeError("Missing inference timing")
+                    rows.append(row)
+            self._events.put(dict(measured=name,
+                                  tps=round(statistics.median(r["tokens"]/r["seconds"] for r in rows), 2),
+                                  first=statistics.median(r["first"] for r in rows),
+                                  size=max(r["peak"] for r in rows)))
+
     def start(self, task, model, messages, profile, mtp=False):
         with self._lock:
             if self._running or not self._events.empty():
                 raise RuntimeError("Another request is in progress.")
+            if task == "compare" and not mtp:
+                raise ValueError("Comparison requires Metal MTP.")
             head = None
             if mtp:
-                if model != MTP_MODEL or task != "chat":
+                if model != MTP_MODEL or task not in ("chat", "compare"):
                     raise ValueError("Metal MTP requires a Qwen3.5 4B MLX chat.")
                 head = prediction_head()
                 if head is None:
@@ -101,7 +133,9 @@ class Bridge:
         def run():
             result = {}
             try:
-                if task == "bench":
+                if task == "compare":
+                    self._compare_decoders(model, head)
+                elif task == "bench":
                     result["recommended"] = self._engine.optimize(model, self._events.put)
                 else:
                     result["stats"] = self._engine.chat(model, messages, profile, self._events.put)

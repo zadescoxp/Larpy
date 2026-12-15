@@ -548,6 +548,10 @@ function App() {
   const choices = models.filter((m) => m.chat);
   const mtpReady = choices.find((m) => m.name === model)?.mtp;
   const mtpOn = mtpReady === true && data.mtp === true;
+  const [compare, setCompare] = useState(false);
+  const engines = mtpReady && compare;
+  const resultKey = engines ? model + "/decoders" : model;
+  const measuring = task === "bench" || task === "compare";
   const [editing, edit] = useState(null);
   const [name, setName] = useState("");
   function rename(s) {
@@ -666,7 +670,7 @@ function App() {
       step: 0,
     });
     try {
-      await api().start(kind, model, messages, profile, kind === "chat" && mtpOn);
+      await api().start(kind, model, messages, profile, kind === "compare" || (kind === "chat" && mtpOn));
       while (true) {
         const events = await api().poll();
         for (const ev of events) {
@@ -723,7 +727,7 @@ function App() {
   }
   function benchmark() {
     const rows = [];
-    run("bench", [], (ev) => {
+    run(engines ? "compare" : "bench", [], (ev) => {
       if (ev.progress) progress(ev);
       if (ev.measured) rows.push(ev);
       if (ev.error) notice(ev.error);
@@ -731,7 +735,7 @@ function App() {
         patch({
           results: {
             ...results,
-            [model]: rows.map((r) => ({
+            [resultKey]: rows.map((r) => ({
               ...r,
               recommended: r.measured === ev.recommended,
             })),
@@ -741,7 +745,7 @@ function App() {
   }
   const stop = () => api().stop();
   const close = () => {
-    if (task === "bench") return notice("Stop the benchmark before closing.");
+    if (measuring) return notice("Stop the benchmark before closing.");
     show("");
     confirm(null);
   };
@@ -1120,7 +1124,17 @@ function App() {
                 select={(model) => patch({ model })}
                 disabled={!!task}
               />
-              <p>
+              {mtpReady && (
+                <div className="decoderTabs">
+                  <button disabled={!!task} aria-pressed={!engines} onClick={() => setCompare(false)}>Profiles</button>
+                  <button disabled={!!task} aria-pressed={!!engines} onClick={() => setCompare(true)}>MLX vs Metal MTP</button>
+                </div>
+              )}
+              {engines ? (
+                <p>Compare two warmed decoders on one explanation and two coding prompts
+                  using Balanced, up to 128 tokens each. Rates include prompt time.
+                  This test leaves Auto unchanged.</p>
+              ) : <p>
                 Compare Balanced and Low memory on the same three prompts. Each
                 profile gets a warm-up, then up to 64 tokens per prompt. Results
                 show medians and{" "}
@@ -1128,15 +1142,15 @@ function App() {
                 . Running this test updates Auto for this model. Manual profiles
                 stay selected.
                 {mtpReady != null && " This profile test uses standard MLX."}
-              </p>
-              {task === "bench" ? (
+              </p>}
+              {measuring ? (
                 <div className="running">
                   <LoaderCircle size={17} className="spin" />
                   {stage.progress}
                   <progress value={stage.step + 0.25} max="8" />
                 </div>
               ) : (
-                results[model]?.map((r) => (
+                results[resultKey]?.map((r) => (
                   <div className="result" key={r.measured}>
                     <strong>
                       {r.measured}{" "}
@@ -1163,7 +1177,7 @@ function App() {
                         style={{
                           width:
                             (100 * r.tps) /
-                              Math.max(...results[model].map((x) => x.tps)) +
+                              Math.max(...results[resultKey].map((x) => x.tps)) +
                             "%",
                         }}
                       />
@@ -1171,24 +1185,24 @@ function App() {
                     <button
                       className="secondary"
                       onClick={() => {
-                        patch({ profile: r.measured });
+                        patch(engines ? { mtp: r.measured === "Metal MTP" } : { profile: r.measured });
                         close();
-                        notice(r.measured + " profile applied");
+                        notice(r.measured + (engines ? " enabled" : " profile applied"));
                       }}
                     >
-                      Use profile
+                      {engines ? "Use decoder" : "Use profile"}
                     </button>
                   </div>
                 ))
               )}
               <div className="actions">
-                {task === "bench" ? (
+                {measuring ? (
                   <button className="secondary" onClick={stop}>
                     Stop benchmark
                   </button>
                 ) : (
                   <>
-                    {results[model]?.some((r) => r.recommended) &&
+                    {results[resultKey]?.some((r) => r.recommended) &&
                       profile !== "Auto" && (
                         <button
                           className="secondary"
@@ -1206,7 +1220,7 @@ function App() {
                       className="primary"
                       onClick={benchmark}
                     >
-                      {results[model] ? "Run again" : "Run benchmark"}
+                      {results[resultKey] ? "Run again" : "Run benchmark"}
                     </button>
                   </>
                 )}

@@ -30,3 +30,27 @@ class DesktopMTPTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     bridge.start(task, name, [], "Balanced", True)
         self.assertFalse(bridge._running)
+
+    def test_comparison_is_separate_from_auto(self):
+        bridge = Bridge()
+        rows = []
+        head = Path("head.safetensors")
+
+        def generate(*args):
+            rows.append(bridge._engine.mlx.mtp)
+            return dict(tokens=128, seconds=2, peak=10, first=.1)
+
+        with patch("larpy.desktop.prediction_head", return_value=head), \
+                patch.object(Runtime, "verify", return_value={}), \
+                patch.object(Runtime, "_generate", side_effect=generate), \
+                patch.object(Runtime, "optimize") as optimize:
+            bridge.start("compare", MTP_MODEL, [], "Auto", True)
+            events = []
+            for _ in range(10):
+                events.extend(bridge.poll())
+                if events and events[-1].get("done"):
+                    break
+            optimize.assert_not_called()
+        self.assertEqual(rows, [None]*4 + [head]*4)
+        self.assertEqual([(e["measured"], e["tps"]) for e in events if "measured" in e],
+                         [("MLX", 64), ("Metal MTP", 64)])

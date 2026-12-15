@@ -50,6 +50,21 @@ with tempfile.TemporaryDirectory() as directory:
                     assert win.evaluate_js("document.querySelector('details small').textContent.includes('draft tokens accepted')")
                 assert win.evaluate_js("!!document.querySelector('.snippet .hljs-keyword')")
                 print(stats)
+            if mtp and os.getenv("LARPY_TEST_COMPARE"):
+                win.evaluate_js("[...document.querySelectorAll('nav button')].find(b=>b.textContent==='Benchmarks').click();true")
+                time.sleep(.3)
+                win.evaluate_js("document.querySelector('.decoderTabs button:last-child').click();true")
+                time.sleep(.3)
+                win.evaluate_js("document.querySelector('dialog .actions .primary').click();true")
+                for _ in range(180):
+                    time.sleep(.4)
+                    if win.evaluate_js("document.querySelectorAll('dialog .result').length===2"):
+                        break
+                print(win.evaluate_js("document.querySelector('dialog').innerText"), flush=True)
+                assert win.evaluate_js("document.querySelectorAll('dialog .result').length===2")
+                win.evaluate_js("document.querySelector('.result button').click();true")
+                time.sleep(.4)
+                assert win.evaluate_js("document.querySelector('.mtp').getAttribute('aria-pressed')") == "false"
             passed.append(True)
         finally:
             win.destroy()
