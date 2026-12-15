@@ -1,0 +1,75 @@
+# Larpy
+
+Chat with local Ollama and MLX models, inspect model downloads, and compare inference settings on your computer.
+
+## First run
+
+Open `dist/Larpy.app` on the Mac where you built it. The app uses the system webview. Use Ollama with an installed text model or an eligible Hugging Face snapshot with MLX. This local Mac build uses the optional Python environment at its original project path in `.mlx-env`. Keep the project there or rebuild after moving it. The model inventory works without a running server.
+
+- Choose a model in the top left of the chat. Click the cat to make her jump.
+- Press Enter to send or Shift+Enter for a new line. The plus button attaches UTF-8 text. Attachments count toward context.
+- Open **Models** to rescan Ollama and Hugging Face. On Apple Silicon, complete MLX Community Qwen3.5 and Gemma 4 snapshots with supported tokenizers can run directly. Other Hugging Face weights and speech models are inventory only. A present file is not a guarantee that a runtime can load it.
+- Hover over a recent chat and use the pencil to rename it. Search includes custom titles. **Use automatic title** returns to a short title based on the first substantive prompt, skipping common greetings. Existing automatic titles are refreshed when opened in this version.
+- Fenced code blocks get a language label and a **Copy code** button. Use language labels like `python`, `js`, or `rust` for highlighting. Unknown languages fall back to plain text.
+- Open **Benchmarks** to compare two profiles. **Use profile** applies the selection to future requests. The composer also offers a longer context.
+- Select the metrics below a reply to see prompt throughput and model loading time.
+
+## CLI
+
+From the project directory with Python 3.10 or newer, run the following commands. The base CLI runs without extra packages. Direct MLX inference needs the optional MLX environment.
+
+```sh
+python3 -m larpy scan
+python3 -m larpy chat llama3.2:3b "What is memory bandwidth?"
+python3 -m larpy chat llama3.2:3b --profile "Low memory"
+python3 -m larpy bench qwen2.5-coder:7b --json
+python3 -m larpy optimize mlx-community/Qwen3.5-4B-MLX-4bit
+python3 -m larpy chat mlx-community/Qwen3.5-4B-MLX-4bit --profile Auto
+```
+
+Use your installed model tags. Enter `/quit` to exit interactive chat. To install the CLI in an active virtual environment, run `python -m pip install .`. The `larpy` command replaces `python3 -m larpy` after installation. The local wheel in `dist/` is another install option.
+
+## Automatic settings and cache reuse
+
+`larpy optimize MODEL` and the desktop benchmark save settings for that model on this machine. `larpy bench` only reports results. Auto uses Balanced before calibration. It selects Low memory for short chats when first-text latency stays within 10% of Balanced and either generation improves by at least 5% or memory drops by at least 5% with at most a 3% throughput loss. For larger requests (over 900 UTF-8 bytes including a 32-byte allowance per message), Auto uses Balanced. Re-run after replacing weights or changing hardware. Choose Long context manually when needed.
+
+MLX keeps one model warm for up to two minutes after use. When a conversation has at least 96 tokens, Larpy can save a snapshot of the stable prefix before the assistant generation marker. Only exact token-prefix matches reuse it. Changing models or stopping a run releases the worker. Expand a reply's metrics to see reused tokens and peak MLX allocator memory. This can reduce first-text latency while leaving generation speed largely unchanged.
+
+## Measurement
+
+| Profile | Requested context | Prompt batch |
+| --- | ---: | ---: |
+| Balanced | 4,096 | 512 |
+| Low memory | 2,048 | 128 |
+| Long context | 8,192 | 512 |
+
+The benchmark runs Balanced first, then Low memory. Each profile gets a warm-up and the same three prompts (including a longer workload log) with greedy sampling and a 64-token output limit. The desktop displays median generation speed, median time to first text, and the peak MLX allocator count or Ollama's reported model allocation. These memory metrics measure different things. The CLI JSON includes individual measurements.
+
+Throughput uses MLX-LM's reported generation speed or Ollama's generated token count divided by generation time. First-text timing begins at the MLX worker request or Ollama HTTP request and includes model loading. It excludes server startup and model discovery. Reported allocation is not peak system memory. The runtime may reuse allocations or ignore some settings. Heat, prompt caching and background work can affect results. Shorter context can drop earlier messages. This comparison does not measure answer quality or establish a speedup against default Ollama.
+
+## Storage and privacy
+
+Larpy reads the default Ollama and Hugging Face caches, honoring `OLLAMA_MODELS`, `HF_HUB_CACHE` and `HF_HOME`. It does not download models. For MLX, it runs a separate local worker with the Hub offline and remote code disabled. For Ollama, it checks loopback port 11434 or `LARPY_PORT`. If unavailable, it starts a private loopback instance with cloud disabled and shuts that instance down on exit. Existing servers keep their own configuration.
+
+Desktop history, including attached text, is stored as plain JSON in the current user's Larpy state directory. On macOS this is `~/Library/Application Support/Larpy/state.json`. CLI conversations are held in memory. Avoid attaching secrets.
+
+## Development
+
+Build the interface with Node.js 22 and npm. The following commands reproduce the tested Apple Silicon setup with Python 3.12.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -e '.[desktop]' pyinstaller==6.22.3
+# Optional Apple Silicon backend for this checkout and the local Mac build
+python3.12 -m venv .mlx-env
+.mlx-env/bin/python -m pip install mlx-lm==0.32.2
+npm ci
+npm run build
+.venv/bin/larpy desktop
+```
+
+For a wheel installation, install the `mlx` extra on Apple Silicon to run MLX directly.
+
+Run `node --test tests/titles.test.mjs` and `.venv/bin/python -m unittest discover -s tests -v` for the backend tests and `node scripts/test-ui.mjs` for the interface smoke test with Chrome and a simulated bridge. The optional `.venv/bin/python scripts/test-native.py` test needs a local Ollama text model. It sends a short sample prompt and uses a temporary chat history. Use `LARPY_TEST_MLX=1 .venv/bin/python scripts/test-native.py` to verify a highlighted MLX response with cached Qwen3.5 4B. Run `.venv/bin/python scripts/test-mlx.py` to compare three follow-ups with and without cache reuse on that model.
+
+Run `scripts/build-mac.sh` to build the local app. The ad hoc signature is for local use. This build has not been notarized or tested on Windows or Linux.
