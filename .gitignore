@@ -1,0 +1,17 @@
+.venv/
+*.egg-info/
+__pycache__/
+build/
+dist/
+node_modules/
+*.spec
+.DS_Store
+*.log
+.pyinstaller/
+.mlx-env/
+.env
+.env.*
+larpy/ui/main.js
+larpy/ui/main.css
+larpy/ui/*.woff*
+benchmarks/experimental/*.json
