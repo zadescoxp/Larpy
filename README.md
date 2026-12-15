@@ -86,3 +86,5 @@ python3 -m larpy chat mlx-community/Qwen3.5-4B-MLX-4bit --mtp build/q35/mtp.safe
 The CLI loads the local prediction head and drafts two tokens at a time. Only the draft uses a shortened vocabulary. The main model scores the whole vocabulary for each position. Larpy commits the matching prefix and the main model's next token, using Metal checkpoints to restore the recurrent state. MLX and MLX-LM supply the runtime, tokenizer, base model, and several layer operations. The experimental decoder recomputes the prompt each turn and uses greedy decoding. Batched arithmetic can change close token choices compared with normal MLX. Omit `--mtp` for the default model path and conversation cache.
 
 Run `python3 scripts/test_qwen35.py --mtp build/q35/mtp.safetensors` with the MLX interpreter to check state rollback and generation. The setup script needs curl and verifies both byte ranges. Model weights stay local and are subject to the [original checkpoint license](https://huggingface.co/Qwen/Qwen3.5-4B).
+
+[Qwen3.5 4B paired benchmark and output checks](benchmarks/m4-air/mtp.md)

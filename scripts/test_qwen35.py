@@ -1,6 +1,8 @@
 """Offline GPU integration test. Run from the checkout with the MLX environment."""
 from pathlib import Path
 import argparse
+import hashlib
+import json
 import os
 import sys
 
@@ -15,10 +17,44 @@ from mlx_lm.models.gated_delta import gated_delta_kernel
 NAME = "mlx-community/Qwen3.5-4B-MLX-4bit"
 
 
+def reference(model, prompt, tokens, width):
+    """Teacher-force the candidate tokens through the unmodified model."""
+    cache = model.make_cache()
+    model(mx.array([prompt[:-1]]), cache=cache)
+    mx.eval([c.state for c in cache])
+    initial = model(mx.array([prompt[-1:]]), cache=cache)
+    choices = [mx.argmax(initial).item()]
+    for offset in range(0, len(tokens)-1, width):
+        ids = mx.array([tokens[offset:offset+width]])
+        scores = model(ids, cache=cache)
+        choices.extend(mx.argmax(scores, axis=-1).tolist()[0])
+    return choices[:len(tokens)]
+
+
+def replay(model, tokenizer, spec):
+    path = Path(__file__).resolve().parents[1] / "benchmarks/m4-air/mtp.json"
+    report = json.loads(path.read_text())
+    for index, text in enumerate(report["prompts"]):
+        prompt = tokenizer.apply_chat_template(
+            [dict(role="user", content=text)], tokenize=True,
+            enable_thinking=False, add_generation_prompt=True)
+        tokens = list(spec.generate(prompt, 128, tokenizer.eos_token_ids))
+        assert len(tokens) == 128
+        target = reference(model, prompt, tokens, spec.depth + 1)
+        assert target == tokens, (index, "batched reference mismatch")
+        digest = hashlib.sha256(tokenizer.decode(tokens).encode()).hexdigest()
+        matches = [r["mode"] for r in report["runs"]
+                   if r["trial"] == 1 and r["prompt"] == index and r["sha256"] == digest]
+        print("Prompt", index, "all 128 batched choices verified, saved hashes matching", matches)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--mtp", type=Path)
+    parser.add_argument("--replay", action="store_true", help="Verify all five benchmark prompts")
     args = parser.parse_args()
+    if args.replay and not args.mtp:
+        parser.error("--replay requires --mtp")
     path = next(m.path for m in scan() if m.chat and m.name == NAME)
     model, tokenizer = load(Path(path))
     ref = model.make_cache()
@@ -68,6 +104,8 @@ def main():
 
     if args.mtp:
         spec = Speculator(model, PredictionHead(model, args.mtp))
+        if args.replay:
+            replay(model, tokenizer, spec)
         ids = tokenizer.apply_chat_template(
             [{"role": "user", "content": "Write Python code for binary search."}],
             tokenize=True, enable_thinking=False, add_generation_prompt=True)
