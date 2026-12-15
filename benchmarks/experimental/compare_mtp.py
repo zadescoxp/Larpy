@@ -3,12 +3,12 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import statistics
 import sys
 import threading
 import time
 
 from tasks import snapshot
+from quality_gate import rates, validate
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -38,7 +38,7 @@ def measure(runtime, caps, prompt, limit):
         raise RuntimeError("Expected a full, nonempty generation")
     digest = hashlib.sha256("".join(parts).encode()).hexdigest()
     # Same timer on both paths. First visible chunk can contain multiple tokens.
-    return dict(result, sha256=digest, wall_s=round(end-start, 5),
+    return dict(result, sha256=digest, decode_s=end-times[0], wall_s=round(end-start, 5),
                 wall_tps=round(limit/(end-start), 2),
                 stream_tps=round((limit-1)/(end-times[0]), 2))
 
@@ -46,8 +46,13 @@ def measure(runtime, caps, prompt, limit):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mtp", type=Path, default=ROOT / "build/q35/mtp.safetensors")
+    parser.add_argument("--mtp-only", action="store_true", help="Run only the 15 MTP trials")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    baseline = DIR / "mtp.json"
+    if args.output.resolve() == baseline.resolve():
+        parser.error("Choose a separate output file to preserve the reference")
+    reference = json.loads(baseline.read_text())
     runs, samples = [], []
     report = dict(model=NAME, prompts=PROMPTS, runs=runs)
     samples.append(snapshot())
@@ -55,6 +60,8 @@ def main():
         sys.exit("Elevated memory pressure")
     for trial in range(3):
         for mode in (["mlx", "mtp"] if trial != 1 else ["mtp", "mlx"]):
+            if args.mtp_only and mode != "mtp":
+                continue
             engine = Runtime(mtp=args.mtp if mode == "mtp" else None)
             stop = threading.Event()
 
@@ -85,10 +92,11 @@ def main():
                           initial_swap_MiB=samples[0]["swap_MiB"],
                           peak_swap_MiB=max(x["swap_MiB"] for x in samples))
             args.output.write_text(json.dumps(report, indent=2) + "\n")
-    for mode in ("mlx", "mtp"):
-        group = [r for r in runs if r["mode"] == mode]
-        for key in ("stream_tps", "wall_tps", "first", "peak"):
-            print(mode, key, statistics.median(r[key] for r in group))
+    # Leave the raw observations available if the quality gate raises.
+    report["verified"] = {mode: rates(validate(reference, report, mode))
+                          for mode in sorted({r["mode"] for r in runs})}
+    args.output.write_text(json.dumps(report, indent=2) + "\n")
+    print(report["verified"])
 
 
 if __name__ == "__main__":
