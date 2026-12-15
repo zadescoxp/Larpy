@@ -53,13 +53,13 @@ def main():
         import mlx.core as mx
         from mlx_lm import load
         from larpy.inventory import scan
-        from larpy.qwen35 import PredictionHead, Speculator, load_basis
+        from larpy.qwen35 import PredictionHead, Speculator
         from scripts.test_qwen35 import NAME, reference
 
         mx.set_cache_limit(64 * 1024**2)
         path = next(m.path for m in scan() if m.name == NAME and m.chat)
         model, tokenizer = load(Path(path))
-        decoder = Speculator(model, PredictionHead(model, args.mtp), basis=load_basis(args.mtp))
+        decoder = Speculator(model, PredictionHead(model, args.mtp))
 
         def encode(text):
             return tokenizer.apply_chat_template(

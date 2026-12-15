@@ -91,9 +91,7 @@ In **Benchmarks → MLX vs Metal MTP**, Larpy runs the decoders one at a time us
 
 Run `LARPY_TEST_MTP=1 LARPY_TEST_COMPARE=1 .venv/bin/python scripts/test-native.py` to smoke-test chat and comparison in a hidden webview with temporary history.
 
-Larpy loads the local prediction head and drafts two tokens at a time. Only the draft uses a shortened vocabulary. The main model scores the whole vocabulary for each position. Larpy commits the matching prefix and the main model's next token, then replays those tokens into the recurrent state at the start of the next block. MLX and MLX-LM supply the runtime, tokenizer, base model, and several layer operations. The experimental decoder recomputes the prompt each turn and uses greedy decoding. Its kernels repeat MLX's single-token arithmetic at every position, so replies match greedy MLX decoding on the tested prompts. Omit `--mtp` for the default model path and conversation cache.
-
-Run `python3 scripts/fit_draft_basis.py` with the MLX interpreter once for faster drafts. It generates text locally for about a minute and saves a 2.6 MB file beside the head. Without it Larpy scores drafts against the first 65,536 tokens.
+Larpy loads the local prediction head and drafts two tokens at a time. Only the draft uses a shortened vocabulary. The main model scores the whole vocabulary for each position. Larpy commits the matching prefix and the main model's next token, using Metal checkpoints to restore the recurrent state. MLX and MLX-LM supply the runtime, tokenizer, base model, and several layer operations. The experimental decoder recomputes the prompt each turn and uses greedy decoding. Batched arithmetic can change close token choices compared with normal MLX. Omit `--mtp` for the default model path and conversation cache.
 
 Run `python3 scripts/test_qwen35.py --mtp build/q35/mtp.safetensors` with the MLX interpreter to check state rollback and generation. The setup script needs curl and verifies both byte ranges. Model weights stay local and are subject to the [original checkpoint license](https://huggingface.co/Qwen/Qwen3.5-4B).
 
