@@ -104,7 +104,7 @@ class Decoder:
             raise ValueError("Prefill first, then verify 1 to 8 tokens")
         x = self.embedding(ids)
         mask = "causal" if n > 1 else None
-        for block, cache in zip(self.net.layers, self.cache):
+        for index, (block, cache) in enumerate(zip(self.net.layers, self.cache)):
             norm = block.input_layernorm(x)
             if block.is_linear:
                 if verify:
@@ -118,6 +118,9 @@ class Decoder:
             mlp = block.mlp
             norm = block.post_attention_layernorm(x)
             x = x + mlp.down_proj(swiglu(mlp.gate_proj(norm), mlp.up_proj(norm)))
+            # Overlap Metal work with graph construction at full attention boundaries.
+            if verify and index % 8 == 3:
+                mx.async_eval(x)
         self.width = n if verify else 0
         return x
 
