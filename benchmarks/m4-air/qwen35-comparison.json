@@ -1,0 +1,383 @@
+{
+  "device": "M4 MacBook Air 16 GiB",
+  "prompts": [
+    "Write a detailed essay on how access to electricity changed the daily lives of families and workers in cities.",
+    "Write a detailed essay explaining how ocean currents influence the climate of coastal communities around the world.",
+    "Write a detailed essay about the history of computing, starting with the earliest mechanical calculators."
+  ],
+  "description": "One discarded warmup per process, two 128-token greedy generations per round, thinking disabled. MLX-LM generation_tps. No speculative decoding.",
+  "rows": [
+    {
+      "size": 2,
+      "mode": "direct",
+      "round": 1,
+      "trials": [
+        {
+          "tps": 79.83,
+          "tokens": 128,
+          "first": 0.06,
+          "prompt_tokens": 32,
+          "sha256": "2ca6f420c65f1187105a78f48eda11d7291ed3296723e857dc310ec3db9bad57",
+          "wall": 1.6731
+        },
+        {
+          "tps": 82.67,
+          "tokens": 128,
+          "first": 0.064,
+          "prompt_tokens": 32,
+          "sha256": "2ca6f420c65f1187105a78f48eda11d7291ed3296723e857dc310ec3db9bad57",
+          "wall": 1.6226
+        }
+      ],
+      "mean": 81.25
+    },
+    {
+      "size": 2,
+      "mode": "larpy",
+      "round": 1,
+      "trials": [
+        {
+          "tps": 81.97,
+          "tokens": 128,
+          "prefill": 562.95,
+          "load": 0.0,
+          "peak": 1257697642,
+          "truncated": true,
+          "cached": 0,
+          "prompt_tokens": 32,
+          "backend": "MLX",
+          "first": 0.058,
+          "seconds": 1.629,
+          "sha256": "2ca6f420c65f1187105a78f48eda11d7291ed3296723e857dc310ec3db9bad57",
+          "wall": 1.6291
+        },
+        {
+          "tps": 81.79,
+          "tokens": 128,
+          "prefill": 520.17,
+          "load": 0.0,
+          "peak": 1257697674,
+          "truncated": true,
+          "cached": 0,
+          "prompt_tokens": 32,
+          "backend": "MLX",
+          "first": 0.063,
+          "seconds": 1.637,
+          "sha256": "2ca6f420c65f1187105a78f48eda11d7291ed3296723e857dc310ec3db9bad57",
+          "wall": 1.6372
+        }
+      ],
+      "mean": 81.88
+    },
+    {
+      "size": 2,
+      "mode": "larpy",
+      "round": 2,
+      "trials": [
+        {
+          "tps": 80.85,
+          "tokens": 128,
+          "prefill": 518.71,
+          "load": 0.0,
+          "peak": 1247531778,
+          "truncated": true,
+          "cached": 0,
+          "prompt_tokens": 30,
+          "backend": "MLX",
+          "first": 0.059,
+          "seconds": 1.651,
+          "sha256": "4044453c9d9229ce9390e351f9bc4caf19e1c374381e31d13775a9dc8106d348",
+          "wall": 1.6513
+        },
+        {
+          "tps": 82.29,
+          "tokens": 128,
+          "prefill": 505.37,
+          "load": 0.0,
+          "peak": 1247531874,
+          "truncated": true,
+          "cached": 0,
+          "prompt_tokens": 30,
+          "backend": "MLX",
+          "first": 0.06,
+          "seconds": 1.626,
+          "sha256": "4044453c9d9229ce9390e351f9bc4caf19e1c374381e31d13775a9dc8106d348",
+          "wall": 1.6258
+        }
+      ],
+      "mean": 81.57
+    },
+    {
+      "size": 2,
+      "mode": "direct",
+      "round": 2,
+      "trials": [
+        {
+          "tps": 81.68,
+          "tokens": 128,
+          "first": 0.057,
+          "prompt_tokens": 30,
+          "sha256": "4044453c9d9229ce9390e351f9bc4caf19e1c374381e31d13775a9dc8106d348",
+          "wall": 1.6332
+        },
+        {
+          "tps": 83.22,
+          "tokens": 128,
+          "first": 0.061,
+          "prompt_tokens": 30,
+          "sha256": "4044453c9d9229ce9390e351f9bc4caf19e1c374381e31d13775a9dc8106d348",
+          "wall": 1.6088
+        }
+      ],
+      "mean": 82.45
+    },
+    {
+      "size": 2,
+      "mode": "direct",
+      "round": 3,
+      "trials": [
+        {
+          "tps": 82.86,
+          "tokens": 128,
+          "first": 0.057,
+          "prompt_tokens": 30,
+          "sha256": "e5b88775e1b096b5611b2b1d2690e355712462a72fb94f8a2588c98268f76cbd",
+          "wall": 1.6112
+        },
+        {
+          "tps": 82.02,
+          "tokens": 128,
+          "first": 0.061,
+          "prompt_tokens": 30,
+          "sha256": "e5b88775e1b096b5611b2b1d2690e355712462a72fb94f8a2588c98268f76cbd",
+          "wall": 1.6312
+        }
+      ],
+      "mean": 82.44
+    },
+    {
+      "size": 2,
+      "mode": "larpy",
+      "round": 3,
+      "trials": [
+        {
+          "tps": 82.59,
+          "tokens": 128,
+          "prefill": 520.25,
+          "load": 0.0,
+          "peak": 1247531778,
+          "truncated": true,
+          "cached": 0,
+          "prompt_tokens": 30,
+          "backend": "MLX",
+          "first": 0.059,
+          "seconds": 1.618,
+          "sha256": "e5b88775e1b096b5611b2b1d2690e355712462a72fb94f8a2588c98268f76cbd",
+          "wall": 1.618
+        },
+        {
+          "tps": 82.26,
+          "tokens": 128,
+          "prefill": 499.09,
+          "load": 0.0,
+          "peak": 1247531961,
+          "truncated": true,
+          "cached": 0,
+          "prompt_tokens": 30,
+          "backend": "MLX",
+          "first": 0.062,
+          "seconds": 1.627,
+          "sha256": "e5b88775e1b096b5611b2b1d2690e355712462a72fb94f8a2588c98268f76cbd",
+          "wall": 1.6268
+        }
+      ],
+      "mean": 82.425
+    },
+    {
+      "size": 4,
+      "mode": "direct",
+      "round": 1,
+      "trials": [
+        {
+          "tps": 36.66,
+          "tokens": 128,
+          "first": 0.14,
+          "prompt_tokens": 32,
+          "sha256": "77d04da28322dfcf257c81472824201f93ba4b2e8f1cad0517654c09dfbe1cd6",
+          "wall": 3.6482
+        },
+        {
+          "tps": 37.02,
+          "tokens": 128,
+          "first": 0.146,
+          "prompt_tokens": 32,
+          "sha256": "77d04da28322dfcf257c81472824201f93ba4b2e8f1cad0517654c09dfbe1cd6",
+          "wall": 3.6191
+        }
+      ],
+      "mean": 36.84
+    },
+    {
+      "size": 4,
+      "mode": "larpy",
+      "round": 1,
+      "trials": [
+        {
+          "tps": 37.2,
+          "tokens": 128,
+          "prefill": 231.94,
+          "load": 0.0,
+          "peak": 2596850790,
+          "truncated": true,
+          "cached": 0,
+          "prompt_tokens": 32,
+          "backend": "MLX",
+          "first": 0.139,
+          "seconds": 3.595,
+          "sha256": "77d04da28322dfcf257c81472824201f93ba4b2e8f1cad0517654c09dfbe1cd6",
+          "wall": 3.5952
+        },
+        {
+          "tps": 36.7,
+          "tokens": 128,
+          "prefill": 214.63,
+          "load": 0.0,
+          "peak": 2596949094,
+          "truncated": true,
+          "cached": 0,
+          "prompt_tokens": 32,
+          "backend": "MLX",
+          "first": 0.152,
+          "seconds": 3.655,
+          "sha256": "77d04da28322dfcf257c81472824201f93ba4b2e8f1cad0517654c09dfbe1cd6",
+          "wall": 3.6556
+        }
+      ],
+      "mean": 36.95
+    },
+    {
+      "size": 4,
+      "mode": "larpy",
+      "round": 2,
+      "trials": [
+        {
+          "tps": 37.06,
+          "tokens": 128,
+          "prefill": 226.56,
+          "load": 0.0,
+          "peak": 2588001910,
+          "truncated": true,
+          "cached": 0,
+          "prompt_tokens": 30,
+          "backend": "MLX",
+          "first": 0.133,
+          "seconds": 3.603,
+          "sha256": "5988876815deb3dd4caf22a1bb32ddd67c3af361518376961475cfa59e32021f",
+          "wall": 3.603
+        },
+        {
+          "tps": 37.25,
+          "tokens": 128,
+          "prefill": 204.09,
+          "load": 0.0,
+          "peak": 2588083830,
+          "truncated": true,
+          "cached": 0,
+          "prompt_tokens": 30,
+          "backend": "MLX",
+          "first": 0.149,
+          "seconds": 3.602,
+          "sha256": "5988876815deb3dd4caf22a1bb32ddd67c3af361518376961475cfa59e32021f",
+          "wall": 3.6019
+        }
+      ],
+      "mean": 37.155
+    },
+    {
+      "size": 4,
+      "mode": "direct",
+      "round": 2,
+      "trials": [
+        {
+          "tps": 37.71,
+          "tokens": 128,
+          "first": 0.134,
+          "prompt_tokens": 30,
+          "sha256": "5988876815deb3dd4caf22a1bb32ddd67c3af361518376961475cfa59e32021f",
+          "wall": 3.5429
+        },
+        {
+          "tps": 37.45,
+          "tokens": 128,
+          "first": 0.135,
+          "prompt_tokens": 30,
+          "sha256": "5988876815deb3dd4caf22a1bb32ddd67c3af361518376961475cfa59e32021f",
+          "wall": 3.5685
+        }
+      ],
+      "mean": 37.58
+    },
+    {
+      "size": 4,
+      "mode": "direct",
+      "round": 3,
+      "trials": [
+        {
+          "tps": 37.27,
+          "tokens": 128,
+          "first": 0.134,
+          "prompt_tokens": 30,
+          "sha256": "592cbd7fdaa8dc66987c5ecf3c7aec3e4b971e5810f354a53e46bacb1f302fe3",
+          "wall": 3.5848
+        },
+        {
+          "tps": 37.19,
+          "tokens": 128,
+          "first": 0.146,
+          "prompt_tokens": 30,
+          "sha256": "592cbd7fdaa8dc66987c5ecf3c7aec3e4b971e5810f354a53e46bacb1f302fe3",
+          "wall": 3.6028
+        }
+      ],
+      "mean": 37.23
+    },
+    {
+      "size": 4,
+      "mode": "larpy",
+      "round": 3,
+      "trials": [
+        {
+          "tps": 37.67,
+          "tokens": 128,
+          "prefill": 224.08,
+          "load": 0.0,
+          "peak": 2588051062,
+          "truncated": true,
+          "cached": 0,
+          "prompt_tokens": 30,
+          "backend": "MLX",
+          "first": 0.135,
+          "seconds": 3.549,
+          "sha256": "592cbd7fdaa8dc66987c5ecf3c7aec3e4b971e5810f354a53e46bacb1f302fe3",
+          "wall": 3.5491
+        },
+        {
+          "tps": 37.38,
+          "tokens": 128,
+          "prefill": 218.97,
+          "load": 0.0,
+          "peak": 2588067446,
+          "truncated": true,
+          "cached": 0,
+          "prompt_tokens": 30,
+          "backend": "MLX",
+          "first": 0.138,
+          "seconds": 3.578,
+          "sha256": "592cbd7fdaa8dc66987c5ecf3c7aec3e4b971e5810f354a53e46bacb1f302fe3",
+          "wall": 3.5781
+        }
+      ],
+      "mean": 37.525
+    }
+  ]
+}

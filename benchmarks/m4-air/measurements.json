@@ -1,0 +1,849 @@
+{
+  "hardware": "Apple M4 MacBook Air, 16 GiB unified memory",
+  "ollama_version": "0.40.22",
+  "mlx": "0.32.5",
+  "mlx_lm": "0.32.2",
+  "notes": [
+    "Pressure level 1 is normal, 2 is a warning, 4 is critical.",
+    "The standalone llama.cpp run was deliberately stopped after a four-token warm-up. No timed prompt finished.",
+    "Experimental MLX runs used the local Ollama files directly with custom loaders and Larpy generation code."
+  ],
+  "runs": {
+    "qwen2.5-coder-7b-full": {
+      "model": "qwen2.5-coder:7b",
+      "started": "2026-12-15T18:56:28.121538+05:30",
+      "profiles": [
+        {
+          "measured": "Low memory",
+          "options": {
+            "num_ctx": 2048,
+            "num_batch": 128
+          },
+          "runs": [
+            {
+              "prompt": "Explain how a CPU cache works in detail with examples.",
+              "text": "A CPU cache is a high-speed memory that sits between the CPU and the main memory (RAM) of a computer. It is designed to store frequently accessed data and instructions, thereby reducing the time it takes for the CPU to access this data, which speeds up the overall performance of the computer.\n\n### How a CPU Cache",
+              "tps": 21.08,
+              "prefill": 244.04,
+              "tokens": 64,
+              "first": 0.175,
+              "load": 0.003,
+              "seconds": 3.21,
+              "truncated": true
+            },
+            {
+              "prompt": "Write a detailed Python tutorial on sorting a list.",
+              "text": "Sorting is a fundamental operation in programming that involves arranging elements in a specific order. Python provides several built-in functions and methods to sort lists. This tutorial will cover the basics of sorting in Python, including the use of the `sort()` method and the `sorted()` function.\n\n### 1. Sorting a List with the",
+              "tps": 21.04,
+              "prefill": 344.74,
+              "tokens": 64,
+              "first": 0.121,
+              "load": 0.003,
+              "seconds": 3.161,
+              "truncated": true
+            },
+            {
+              "prompt": "Summarize the trend in this workload log in detail.\nBatch 0: 1024 tokens in 10 seconds.\nBatch 1: 1028 tokens in 11 seconds.\nBatch 2: 1032 tokens in 12 seconds.\nBatch 3: 1036 tokens in 13 seconds.\nBatch 4: 1040 tokens in 14 seconds.\nBatch 5: 1044 tokens in 15 seconds.\nBatch 6: 1048 tokens in 16 seconds.\nBatch 7: 1052 tokens in 17 seconds.\nBatch 8: 1056 tokens in 18 seconds.\nBatch 9: 1060 tokens in 19 seconds.\nBatch 10: 1064 tokens in 20 seconds.\nBatch 11: 1068 tokens in 21 seconds.\nBatch 12: 1072 tokens in 22 seconds.\nBatch 13: 1076 tokens in 23 seconds.\nBatch 14: 1080 tokens in 24 seconds.\nBatch 15: 1084 tokens in 25 seconds.",
+              "text": "The trend in this workload log shows a consistent increase in both the number of tokens processed and the time taken to process them. Specifically, each batch processes 4 more tokens than the previous batch, starting from 1024 tokens in the first batch. Simultaneously, the time taken to process each batch increases",
+              "tps": 21.0,
+              "prefill": 211.34,
+              "tokens": 64,
+              "first": 1.445,
+              "load": 0.004,
+              "seconds": 4.491,
+              "truncated": true
+            }
+          ],
+          "warmup": {
+            "prompt": "Count from one to ten.",
+            "text": "1\n2\n",
+            "tps": 27.61,
+            "prefill": 113.18,
+            "tokens": 4,
+            "first": 1.087,
+            "load": 0.773,
+            "seconds": 1.231,
+            "truncated": true
+          },
+          "size": 4524961955,
+          "size_vram": 4524961955,
+          "context_length": 2048,
+          "tps": 21.04,
+          "first": 0.175,
+          "prefill": 244.04,
+          "peak_swap_MiB": 903.19
+        },
+        {
+          "measured": "Ollama defaults",
+          "options": {},
+          "runs": [
+            {
+              "prompt": "Explain how a CPU cache works in detail with examples.",
+              "text": "A CPU cache is a high-speed memory that sits between the CPU and the main memory (RAM) of a computer. It is designed to store frequently accessed data and instructions, thereby reducing the time it takes for the CPU to access this data, which speeds up the overall performance of the computer.\n\n### How a CPU Cache",
+              "tps": 20.93,
+              "prefill": 235.14,
+              "tokens": 64,
+              "first": 0.18,
+              "load": 0.003,
+              "seconds": 3.238,
+              "truncated": true
+            },
+            {
+              "prompt": "Write a detailed Python tutorial on sorting a list.",
+              "text": "Sorting is a fundamental operation in programming that involves arranging elements in a specific order. Python provides several built-in functions and methods to sort lists. This tutorial will cover the basics of sorting in Python, including the use of the `sort()` method and the `sorted()` function.\n\n### 1. Sorting a List with the",
+              "tps": 20.87,
+              "prefill": 325.07,
+              "tokens": 64,
+              "first": 0.126,
+              "load": 0.002,
+              "seconds": 3.192,
+              "truncated": true
+            },
+            {
+              "prompt": "Summarize the trend in this workload log in detail.\nBatch 0: 1024 tokens in 10 seconds.\nBatch 1: 1028 tokens in 11 seconds.\nBatch 2: 1032 tokens in 12 seconds.\nBatch 3: 1036 tokens in 13 seconds.\nBatch 4: 1040 tokens in 14 seconds.\nBatch 5: 1044 tokens in 15 seconds.\nBatch 6: 1048 tokens in 16 seconds.\nBatch 7: 1052 tokens in 17 seconds.\nBatch 8: 1056 tokens in 18 seconds.\nBatch 9: 1060 tokens in 19 seconds.\nBatch 10: 1064 tokens in 20 seconds.\nBatch 11: 1068 tokens in 21 seconds.\nBatch 12: 1072 tokens in 22 seconds.\nBatch 13: 1076 tokens in 23 seconds.\nBatch 14: 1080 tokens in 24 seconds.\nBatch 15: 1084 tokens in 25 seconds.",
+              "text": "The trend in this workload log shows a consistent increase in both the number of tokens processed and the time taken to process them. Specifically, each batch processes 4 more tokens than the previous batch, starting from 1024 tokens in the first batch. Simultaneously, the time taken to process each batch increases",
+              "tps": 20.96,
+              "prefill": 208.51,
+              "tokens": 64,
+              "first": 1.464,
+              "load": 0.004,
+              "seconds": 4.517,
+              "truncated": true
+            }
+          ],
+          "warmup": {
+            "prompt": "Count from one to ten.",
+            "text": "1\n2\n",
+            "tps": 25.96,
+            "prefill": 110.35,
+            "tokens": 4,
+            "first": 1.114,
+            "load": 0.793,
+            "seconds": 1.267,
+            "truncated": true
+          },
+          "size": 4755397016,
+          "size_vram": 4755397016,
+          "context_length": 4096,
+          "tps": 20.93,
+          "first": 0.18,
+          "prefill": 235.14,
+          "peak_swap_MiB": 903.19
+        },
+        {
+          "measured": "Balanced",
+          "options": {
+            "num_ctx": 4096,
+            "num_batch": 512
+          },
+          "runs": [
+            {
+              "prompt": "Explain how a CPU cache works in detail with examples.",
+              "text": "A CPU cache is a high-speed memory that sits between the CPU and the main memory (RAM) of a computer. It is designed to store frequently accessed data and instructions, thereby reducing the time it takes for the CPU to access this data, which speeds up the overall performance of the computer.\n\n### How a CPU Cache",
+              "tps": 20.89,
+              "prefill": 228.86,
+              "tokens": 64,
+              "first": 0.187,
+              "load": 0.003,
+              "seconds": 3.249,
+              "truncated": true
+            },
+            {
+              "prompt": "Write a detailed Python tutorial on sorting a list.",
+              "text": "Sorting is a fundamental operation in programming that involves arranging elements in a specific order. Python provides several built-in functions and methods to sort lists. This tutorial will cover the basics of sorting in Python, including the use of the `sort()` method and the `sorted()` function.\n\n### 1. Sorting a List with the",
+              "tps": 20.92,
+              "prefill": 325.69,
+              "tokens": 64,
+              "first": 0.128,
+              "load": 0.003,
+              "seconds": 3.186,
+              "truncated": true
+            },
+            {
+              "prompt": "Summarize the trend in this workload log in detail.\nBatch 0: 1024 tokens in 10 seconds.\nBatch 1: 1028 tokens in 11 seconds.\nBatch 2: 1032 tokens in 12 seconds.\nBatch 3: 1036 tokens in 13 seconds.\nBatch 4: 1040 tokens in 14 seconds.\nBatch 5: 1044 tokens in 15 seconds.\nBatch 6: 1048 tokens in 16 seconds.\nBatch 7: 1052 tokens in 17 seconds.\nBatch 8: 1056 tokens in 18 seconds.\nBatch 9: 1060 tokens in 19 seconds.\nBatch 10: 1064 tokens in 20 seconds.\nBatch 11: 1068 tokens in 21 seconds.\nBatch 12: 1072 tokens in 22 seconds.\nBatch 13: 1076 tokens in 23 seconds.\nBatch 14: 1080 tokens in 24 seconds.\nBatch 15: 1084 tokens in 25 seconds.",
+              "text": "The trend in this workload log shows a consistent increase in both the number of tokens processed and the time taken to process them. Specifically, each batch processes 4 more tokens than the previous batch, starting from 1024 tokens in the first batch. Simultaneously, the time taken to process each batch increases",
+              "tps": 20.93,
+              "prefill": 205.64,
+              "tokens": 64,
+              "first": 1.482,
+              "load": 0.003,
+              "seconds": 4.539,
+              "truncated": true
+            }
+          ],
+          "warmup": {
+            "prompt": "Count from one to ten.",
+            "text": "1\n2\n",
+            "tps": 26.95,
+            "prefill": 109.78,
+            "tokens": 4,
+            "first": 1.118,
+            "load": 0.796,
+            "seconds": 1.265,
+            "truncated": true
+          },
+          "size": 4755397016,
+          "size_vram": 4755397016,
+          "context_length": 4096,
+          "tps": 20.92,
+          "first": 0.187,
+          "prefill": 228.86,
+          "peak_swap_MiB": 903.19
+        }
+      ],
+      "checks": [
+        {
+          "prompt": "Return only the integer printed by this Python snippet.\nxs = [2, 5, 4, 7, 3]\nprint(sum(i * x for i, x in enumerate(xs) if x % 2))",
+          "text": "14",
+          "tps": 30.64,
+          "prefill": 218.88,
+          "tokens": 3,
+          "first": 0.354,
+          "load": 0.003,
+          "seconds": 0.451,
+          "truncated": false,
+          "expected": "38",
+          "exact_match": false
+        },
+        {
+          "prompt": "A request starts at 10:12:45 and finishes at 10:14:15. It generated 1080 tokens. Return only its average tokens per second as an integer.",
+          "text": "To calculate the average tokens per second, we need to determine the total time taken for the request and then divide the total tokens by this time.\n\n1. **Calculate the total time taken:**\n   - Start time: 10:12:45\n   - End time: 10:14:15\n   - Time difference: 10:14:15 - 10:12:45 = 1 minute and 30 seconds\n\n2. **Convert the time difference to seconds:**\n   - 1 minute = 60 seconds\n   - 30 seconds\n   - Total time in seconds = 60 seconds + 30 seconds = 90 seconds\n\n3. **Calculate the average tokens per second:**\n   - Total tokens = 1080\n   - Total time in seconds = 90\n   - Average tokens per second = 1080 tokens / 90 seconds = 12 tokens/second\n\nTherefore, the average tokens per second is **12**.",
+          "tps": 20.63,
+          "prefill": 221.46,
+          "tokens": 227,
+          "first": 0.345,
+          "load": 0.003,
+          "seconds": 11.35,
+          "truncated": false,
+          "expected": "12",
+          "exact_match": false
+        },
+        {
+          "prompt": "Give only Python code for an iterative function reverse(head) that reverses a singly linked list in place. Each node has a .next field. Handle an empty list and return the new head. Use O(1) extra space.",
+          "text": "Certainly! Below is a Python function `reverse(head)` that reverses a singly linked list in place. The function handles an empty list and returns the new head of the reversed list. It uses O(1) extra space.\n\n```python\nclass ListNode:\n    def __init__(self, value=0, next=None):\n        self.value = value\n        self.next = next\n\ndef reverse(head):\n    if not head or not head.next:\n        return head\n    \n    prev = None\n    current = head\n    \n    while current:\n        next_node = current.next\n        current.next = prev\n        prev = current\n        current = next_node\n    \n    return prev\n\n# Example usage:\n# Creating a linked list: 1 -> 2 -> 3 -> 4 -> 5\nhead = ListNode(1)\nhead.next = ListNode(2)\nhead.next.next = ListNode(3)\nhead.next.next.next = ListNode(4)\nhead.next.next.next.next = ListNode(5)\n\n# Reversing the linked list\nnew_head = reverse(head)\n\n# Printing the reversed linked list\ncurrent = new_head\nwhile current:\n    print(current.value, end=\" -> \")\n    current = current.next\nprint(\"None\")\n```\n\n### Explanation:\n1. **ListNode Class**: This class defines a node in the singly linked list. Each node has a `value` and a `next` pointer.\n2. **reverse Function**:\n   - **Edge Case**: If the list is empty (`head is None`) or has only one node (`head.next is None`), return the head as it is already reversed.\n   - **Initialization**: \n     - `prev` is initialized to `None` to keep track of the previous node.\n     - `current` is initialized to `head` to start traversing the list.\n   - **Iteration**:\n     - `next_node` is used to temporarily store the next node in the list.\n     - `current.next` is set to `prev` to reverse the link.\n     - `prev` is updated to `current`.\n     - `current` is updated to `next_node` to move to the next node in the original list.\n   - **Return**: After the loop, `prev` will be pointing to the new head of the reversed list, so return `prev`.\n\nThis function effectively reverses the linked list in place using O(1) extra space.",
+          "tps": 19.77,
+          "prefill": 219.1,
+          "tokens": 496,
+          "first": 0.36,
+          "load": 0.004,
+          "seconds": 25.446,
+          "truncated": false,
+          "passed_lengths": [
+            0,
+            1,
+            2,
+            5,
+            1000
+          ]
+        }
+      ],
+      "temperature": 0,
+      "seed": 42,
+      "before": {
+        "pressure": 1,
+        "swap_MiB": 903.19,
+        "free_disk_GiB": 21.19
+      },
+      "ollama": {
+        "version": "0.40.22"
+      },
+      "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "download_bytes": 4683087561,
+      "details": {
+        "parent_model": "",
+        "format": "gguf",
+        "family": "qwen2",
+        "families": [
+          "qwen2"
+        ],
+        "parameter_size": "7.6B",
+        "quantization_level": "Q4_K_M",
+        "context_length": 32768,
+        "embedding_length": 3584,
+        "runner": "ggml"
+      },
+      "capabilities": [
+        "completion",
+        "tools",
+        "insert"
+      ],
+      "peak_pressure": 1,
+      "peak_swap_MiB": 903.19,
+      "last": {
+        "pressure": 1,
+        "swap_MiB": 903.19,
+        "free_disk_GiB": 19.57
+      },
+      "sample_count": 81,
+      "recommended": "Balanced",
+      "unloaded": true
+    },
+    "gemma4-12b": {
+      "model": "gemma4:12b",
+      "started": "2026-12-15T19:00:00.993535+05:30",
+      "profiles": [
+        {
+          "measured": "Low memory",
+          "options": {
+            "num_ctx": 2048,
+            "num_batch": 128
+          },
+          "runs": []
+        }
+      ],
+      "checks": [],
+      "temperature": 0,
+      "seed": 42,
+      "before": {
+        "pressure": 1,
+        "swap_MiB": 903.19,
+        "free_disk_GiB": 16.84
+      },
+      "ollama": {
+        "version": "0.40.22"
+      },
+      "digest": "c7597fc90b86aff6965317f37dd5465402284e26382d9b4bf2dfe3ef1491f4b6",
+      "download_bytes": 7714091504,
+      "details": {
+        "parent_model": "",
+        "format": "safetensors",
+        "family": "",
+        "families": null,
+        "parameter_size": "",
+        "quantization_level": "",
+        "runner": "mlx"
+      },
+      "capabilities": [
+        "completion",
+        "vision",
+        "audio",
+        "tools",
+        "thinking"
+      ],
+      "stopped": "{'pressure': 4, 'swap_MiB': 1277.88, 'free_disk_GiB': 16.74}",
+      "error": "RemoteDisconnected('Remote end closed connection without response')",
+      "peak_pressure": 4,
+      "peak_swap_MiB": 2650.44,
+      "last": {
+        "pressure": 1,
+        "swap_MiB": 2650.44,
+        "free_disk_GiB": 15.66
+      },
+      "sample_count": 6
+    },
+    "gemma4-12b-text": {
+      "model": "gemma4:12b",
+      "started": "2026-12-15T19:02:10.627105+05:30",
+      "backend": "Experimental text-only MLX with Ollama NVFP4 tensors",
+      "profiles": [],
+      "checks": [],
+      "before": {
+        "pressure": 1,
+        "swap_MiB": 2562.44,
+        "free_disk_GiB": 13.06
+      },
+      "stopped": "{'pressure': 2, 'swap_MiB': 2562.44, 'free_disk_GiB': 12.96}",
+      "last": {
+        "pressure": 2,
+        "swap_MiB": 2562.44,
+        "free_disk_GiB": 12.96
+      },
+      "peak_pressure": 2,
+      "peak_swap_MiB": 2562.44,
+      "sample_count": 15
+    },
+    "gemma4-12b-final": {
+      "model": "gemma4:12b",
+      "started": "2026-12-15T19:03:47.428358+05:30",
+      "backend": "Experimental text-only MLX, 28 layers kept in memory and 20 streamed from local files with Ollama NVFP4 tensors",
+      "profiles": [
+        {
+          "measured": "Low memory",
+          "options": {
+            "num_ctx": 2048,
+            "num_batch": 128
+          },
+          "runs": [
+            {
+              "first": 1.242,
+              "tps": 2.96,
+              "tokens": 64,
+              "prefill": 19.34,
+              "load": 0,
+              "peak": 4301167252,
+              "truncated": true,
+              "cached": 0,
+              "prompt_tokens": 24,
+              "backend": "MLX",
+              "prompt": "Explain how a CPU cache works in detail with examples.",
+              "text": "To understand how a CPU cache works, you first have to understand the **\"Memory Wall.\"**\n\nModern CPUs are incredibly fast, but System RAM (the main memory) is relatively slow. If a CPU had to wait for the RAM every time it needed a piece of data, it would spend 95%",
+              "seconds": 22.854
+            },
+            {
+              "first": 1.239,
+              "tps": 2.96,
+              "tokens": 64,
+              "prefill": 18.58,
+              "load": 0,
+              "peak": 4301167208,
+              "truncated": true,
+              "cached": 0,
+              "prompt_tokens": 23,
+              "backend": "MLX",
+              "prompt": "Write a detailed Python tutorial on sorting a list.",
+              "text": "This tutorial covers everything from basic sorting to advanced custom sorting logic in Python.\n\n---\n\n# Python Sorting Tutorial: From Basics to Advanced\n\nSorting is one of the most common operations in programming. In Python, there are two primary ways to sort data: the `.sort()` method and the `sorted()` function.\n\n",
+              "seconds": 22.847
+            },
+            {
+              "first": 4.331,
+              "tps": 2.95,
+              "tokens": 64,
+              "prefill": 69.76,
+              "load": 0,
+              "peak": 4432154924,
+              "truncated": true,
+              "cached": 0,
+              "prompt_tokens": 302,
+              "backend": "MLX",
+              "prompt": "Summarize the trend in this workload log in detail.\nBatch 0: 1024 tokens in 10 seconds.\nBatch 1: 1028 tokens in 11 seconds.\nBatch 2: 1032 tokens in 12 seconds.\nBatch 3: 1036 tokens in 13 seconds.\nBatch 4: 1040 tokens in 14 seconds.\nBatch 5: 1044 tokens in 15 seconds.\nBatch 6: 1048 tokens in 16 seconds.\nBatch 7: 1052 tokens in 17 seconds.\nBatch 8: 1056 tokens in 18 seconds.\nBatch 9: 1060 tokens in 19 seconds.\nBatch 10: 1064 tokens in 20 seconds.\nBatch 11: 1068 tokens in 21 seconds.\nBatch 12: 1072 tokens in 22 seconds.\nBatch 13: 1076 tokens in 23 seconds.\nBatch 14: 1080 tokens in 24 seconds.\nBatch 15: 1084 tokens in 25 seconds.",
+              "text": "Based on the workload log provided, there is a perfectly linear and consistent growth trend in both the volume of data processed and the time required to process it.\n\nHere is a detailed breakdown of the trends:\n\n### 1. Token Volume Growth\nThe number of tokens increases steadily with every batch.\n*   **",
+              "seconds": 26.021
+            }
+          ],
+          "warmup": {
+            "first": 2.295,
+            "tps": 3.35,
+            "tokens": 8,
+            "prefill": 9.12,
+            "load": 0,
+            "peak": 4299823748,
+            "truncated": true,
+            "cached": 0,
+            "prompt_tokens": 19,
+            "backend": "MLX",
+            "prompt": "Count from one to ten.",
+            "text": "1, 2, 3,",
+            "seconds": 4.691
+          },
+          "tps": 2.96,
+          "first": 1.242,
+          "prefill": 19.34,
+          "peak": 4432154924
+        }
+      ],
+      "checks": [
+        {
+          "first": 1.569,
+          "tps": 4.4,
+          "tokens": 3,
+          "prefill": 40.82,
+          "load": 0,
+          "peak": 4340152285,
+          "truncated": false,
+          "cached": 0,
+          "prompt_tokens": 64,
+          "backend": "MLX",
+          "prompt": "Return only the integer printed by this Python snippet.\nxs = [2, 5, 4, 7, 3]\nprint(sum(i * x for i, x in enumerate(xs) if x % 2))",
+          "text": "15",
+          "seconds": 2.258,
+          "expected": "38",
+          "exact_match": false
+        },
+        {
+          "first": 1.529,
+          "tps": 3.92,
+          "tokens": 4,
+          "prefill": 38.62,
+          "load": 0,
+          "peak": 4323973946,
+          "truncated": false,
+          "cached": 0,
+          "prompt_tokens": 59,
+          "backend": "MLX",
+          "prompt": "A request starts at 10:12:45 and finishes at 10:14:15. It generated 1080 tokens. Return only its average tokens per second as an integer.",
+          "text": "100",
+          "seconds": 2.556,
+          "expected": "12",
+          "exact_match": false
+        },
+        {
+          "first": 1.553,
+          "tps": 2.97,
+          "tokens": 58,
+          "prefill": 38.66,
+          "load": 0,
+          "peak": 4326940450,
+          "truncated": false,
+          "cached": 0,
+          "prompt_tokens": 60,
+          "backend": "MLX",
+          "prompt": "Give only Python code for an iterative function reverse(head) that reverses a singly linked list in place. Each node has a .next field. Handle an empty list and return the new head. Use O(1) extra space.",
+          "text": "```python\ndef reverse(head):\n    prev = None\n    current = head\n    while current:\n        next_node = current.next\n        current.next = prev\n        prev = current\n        current = next_node\n    return prev\n```",
+          "seconds": 21.092,
+          "passed_lengths": [
+            0,
+            1,
+            2,
+            5,
+            1000
+          ]
+        }
+      ],
+      "before": {
+        "pressure": 1,
+        "swap_MiB": 2413.81,
+        "free_disk_GiB": 15.2
+      },
+      "weights_bytes": 6699175708,
+      "load_seconds": 4.119,
+      "last": {
+        "pressure": 1,
+        "swap_MiB": 2373.81,
+        "free_disk_GiB": 13.12
+      },
+      "peak_pressure": 1,
+      "peak_swap_MiB": 2413.81,
+      "sample_count": 298
+    },
+    "qwen2.5-coder-14b-hybrid": {
+      "model": "qwen2.5-coder:14b",
+      "started": "2026-12-15T19:06:53.213723+05:30",
+      "profiles": [
+        {
+          "measured": "gpu16",
+          "options": {
+            "num_ctx": 2048,
+            "num_batch": 128,
+            "num_gpu": 16,
+            "use_mmap": true
+          },
+          "runs": []
+        }
+      ],
+      "checks": [],
+      "temperature": 0,
+      "seed": 42,
+      "before": {
+        "pressure": 1,
+        "swap_MiB": 2077.81,
+        "free_disk_GiB": 11.85
+      },
+      "ollama": {
+        "version": "0.40.22"
+      },
+      "digest": "9ec8897f747e246e970bc5cfdda85d22f1123dc2e3d34978a010a75968716849",
+      "download_bytes": 8988124298,
+      "details": {
+        "parent_model": "",
+        "format": "gguf",
+        "family": "qwen2",
+        "families": [
+          "qwen2"
+        ],
+        "parameter_size": "14.8B",
+        "quantization_level": "Q4_K_M",
+        "context_length": 32768,
+        "embedding_length": 5120,
+        "runner": "ggml"
+      },
+      "capabilities": [
+        "completion",
+        "tools",
+        "insert"
+      ],
+      "stopped": "{'pressure': 2, 'swap_MiB': 2005.81, 'free_disk_GiB': 11.85}",
+      "error": "RemoteDisconnected('Remote end closed connection without response')",
+      "peak_pressure": 2,
+      "peak_swap_MiB": 2077.81,
+      "last": {
+        "pressure": 1,
+        "swap_MiB": 2005.81,
+        "free_disk_GiB": 11.85
+      },
+      "sample_count": 50
+    },
+    "qwen2.5-coder-14b-cpu": {
+      "model": "qwen2.5-coder:14b",
+      "started": "2026-12-15T19:07:17.888418+05:30",
+      "profiles": [
+        {
+          "measured": "gpu0",
+          "options": {
+            "num_ctx": 2048,
+            "num_batch": 128,
+            "num_gpu": 0,
+            "use_mmap": true
+          },
+          "runs": []
+        }
+      ],
+      "checks": [],
+      "temperature": 0,
+      "seed": 42,
+      "before": {
+        "pressure": 1,
+        "swap_MiB": 1997.81,
+        "free_disk_GiB": 11.85
+      },
+      "ollama": {
+        "version": "0.40.22"
+      },
+      "digest": "9ec8897f747e246e970bc5cfdda85d22f1123dc2e3d34978a010a75968716849",
+      "download_bytes": 8988124298,
+      "details": {
+        "parent_model": "",
+        "format": "gguf",
+        "family": "qwen2",
+        "families": [
+          "qwen2"
+        ],
+        "parameter_size": "14.8B",
+        "quantization_level": "Q4_K_M",
+        "context_length": 32768,
+        "embedding_length": 5120,
+        "runner": "ggml"
+      },
+      "capabilities": [
+        "completion",
+        "tools",
+        "insert"
+      ],
+      "stopped": "{'pressure': 2, 'swap_MiB': 1989.81, 'free_disk_GiB': 11.85}",
+      "error": "RemoteDisconnected('Remote end closed connection without response')",
+      "peak_pressure": 2,
+      "peak_swap_MiB": 1997.81,
+      "last": {
+        "pressure": 1,
+        "swap_MiB": 1989.81,
+        "free_disk_GiB": 11.85
+      },
+      "sample_count": 50
+    },
+    "qwen2.5-coder-14b-direct": {
+      "model": "qwen2.5-coder:14b",
+      "started": "2026-12-15T19:08:27.873913+05:30",
+      "backend": "Ollama bundled llama-server with memory mapping, CPU only",
+      "profiles": [
+        {
+          "measured": "CPU llama.cpp",
+          "runs": [],
+          "args": [
+            "--device",
+            "none",
+            "-ngl",
+            "0",
+            "-t",
+            "4",
+            "-np",
+            "1",
+            "--no-kv-offload",
+            "--no-op-offload",
+            "-c",
+            "2048",
+            "-b",
+            "128",
+            "-ub",
+            "128",
+            "--no-repack",
+            "--load-mode",
+            "mmap",
+            "--lazy-mode",
+            "on",
+            "--no-warmup",
+            "--no-webui"
+          ],
+          "warmup": {
+            "prompt": "Count from one to ten.",
+            "text": "Sure, here is",
+            "first": 19.258,
+            "timings": {
+              "cache_n": 0,
+              "prompt_n": 35,
+              "prompt_ms": 19253.774,
+              "prompt_per_token_ms": 550.1078285714286,
+              "prompt_per_second": 1.8178254299650551,
+              "predicted_n": 4,
+              "predicted_ms": 48082.893,
+              "predicted_per_token_ms": 16027.631,
+              "predicted_per_second": 0.06239225247948372
+            },
+            "truncated": true,
+            "seconds": 67.34,
+            "tps": 0.06,
+            "tokens": 4,
+            "prefill": 1.82
+          }
+        }
+      ],
+      "checks": [],
+      "before": {
+        "pressure": 1,
+        "swap_MiB": 1989.81,
+        "free_disk_GiB": 11.86
+      },
+      "temperature": 0,
+      "seed": 42,
+      "last": {
+        "pressure": 1,
+        "swap_MiB": 1981.81,
+        "free_disk_GiB": 11.85
+      },
+      "peak_pressure": 1,
+      "peak_swap_MiB": 1989.81,
+      "sample_count": 344,
+      "unloaded": true
+    },
+    "qwen2.5-coder-14b-metal": {
+      "model": "qwen2.5-coder:14b",
+      "started": "2026-12-15T19:12:34.820869+05:30",
+      "backend": "Experimental MLX Metal Q4_K/Q6_K, transformer layers 0-19 kept in memory, 20-47 streamed",
+      "profiles": [
+        {
+          "measured": "Low memory",
+          "options": {
+            "num_ctx": 2048,
+            "num_batch": 128
+          },
+          "runs": [
+            {
+              "first": 13.514,
+              "tps": 0.52,
+              "tokens": 12,
+              "prefill": 3.03,
+              "load": 0,
+              "peak": 4044613804,
+              "truncated": true,
+              "cached": 0,
+              "prompt_tokens": 41,
+              "backend": "MLX",
+              "prompt": "Explain how a CPU cache works in detail with examples.",
+              "text": "A CPU cache is a small, fast memory that a CPU",
+              "seconds": 36.773
+            },
+            {
+              "first": 13.008,
+              "tps": 0.52,
+              "tokens": 12,
+              "prefill": 3.0,
+              "load": 0,
+              "peak": 4044482732,
+              "truncated": true,
+              "cached": 0,
+              "prompt_tokens": 39,
+              "backend": "MLX",
+              "prompt": "Write a detailed Python tutorial on sorting a list.",
+              "text": "Certainly! Sorting a list is a common task in programming,",
+              "seconds": 36.211
+            },
+            {
+              "first": 67.218,
+              "tps": 0.51,
+              "tokens": 12,
+              "prefill": 4.51,
+              "load": 0,
+              "peak": 4095438020,
+              "truncated": true,
+              "cached": 0,
+              "prompt_tokens": 303,
+              "backend": "MLX",
+              "prompt": "Summarize the trend in this workload log in detail.\nBatch 0: 1024 tokens in 10 seconds.\nBatch 1: 1028 tokens in 11 seconds.\nBatch 2: 1032 tokens in 12 seconds.\nBatch 3: 1036 tokens in 13 seconds.\nBatch 4: 1040 tokens in 14 seconds.\nBatch 5: 1044 tokens in 15 seconds.\nBatch 6: 1048 tokens in 16 seconds.\nBatch 7: 1052 tokens in 17 seconds.\nBatch 8: 1056 tokens in 18 seconds.\nBatch 9: 1060 tokens in 19 seconds.\nBatch 10: 1064 tokens in 20 seconds.\nBatch 11: 1068 tokens in 21 seconds.\nBatch 12: 1072 tokens in 22 seconds.\nBatch 13: 1076 tokens in 23 seconds.\nBatch 14: 1080 tokens in 24 seconds.\nBatch 15: 1084 tokens in 25 seconds.",
+              "text": "The workload log shows a consistent trend where the number of tokens",
+              "seconds": 90.647
+            }
+          ],
+          "warmup": {
+            "first": 13.127,
+            "tps": 0.57,
+            "tokens": 6,
+            "prefill": 2.75,
+            "load": 0,
+            "peak": 4044204180,
+            "truncated": true,
+            "cached": 0,
+            "prompt_tokens": 35,
+            "backend": "MLX",
+            "prompt": "Count from one to ten.",
+            "text": "Sure, here is the count",
+            "seconds": 23.645
+          },
+          "tps": 0.52,
+          "first": 13.514,
+          "prefill": 3.03,
+          "peak": 4095438020
+        }
+      ],
+      "checks": [
+        {
+          "first": 28.166,
+          "tps": 0.7,
+          "tokens": 3,
+          "prefill": 2.66,
+          "load": 0,
+          "peak": 4047350068,
+          "truncated": false,
+          "cached": 0,
+          "prompt_tokens": 75,
+          "backend": "MLX",
+          "prompt": "Return only the integer printed by this Python snippet.\nxs = [2, 5, 4, 7, 3]\nprint(sum(i * x for i, x in enumerate(xs) if x % 2))",
+          "text": "25",
+          "seconds": 32.491,
+          "expected": "38",
+          "exact_match": false
+        },
+        {
+          "first": 26.482,
+          "tps": 0.69,
+          "tokens": 3,
+          "prefill": 2.83,
+          "load": 0,
+          "peak": 4047350068,
+          "truncated": false,
+          "cached": 0,
+          "prompt_tokens": 75,
+          "backend": "MLX",
+          "prompt": "A request starts at 10:12:45 and finishes at 10:14:15. It generated 1080 tokens. Return only its average tokens per second as an integer.",
+          "text": "10",
+          "seconds": 30.825,
+          "expected": "12",
+          "exact_match": false
+        },
+        {
+          "first": 28.5,
+          "tps": 0.46,
+          "tokens": 83,
+          "prefill": 2.67,
+          "load": 0,
+          "peak": 4047382840,
+          "truncated": false,
+          "cached": 0,
+          "prompt_tokens": 76,
+          "backend": "MLX",
+          "prompt": "Give only Python code for an iterative function reverse(head) that reverses a singly linked list in place. Each node has a .next field. Handle an empty list and return the new head. Use O(1) extra space.",
+          "text": "```python\nclass ListNode:\n    def __init__(self, value=0, next=None):\n        self.value = value\n        self.next = next\n\ndef reverse(head):\n    prev = None\n    current = head\n    while current is not None:\n        next_node = current.next\n        current.next = prev\n        prev = current\n        current = next_node\n    return prev\n```",
+          "seconds": 210.371,
+          "passed_lengths": [
+            0,
+            1,
+            2,
+            5,
+            1000
+          ]
+        }
+      ],
+      "before": {
+        "pressure": 1,
+        "swap_MiB": 1973.81,
+        "free_disk_GiB": 11.85
+      },
+      "load_seconds": 3.062,
+      "last": {
+        "pressure": 1,
+        "swap_MiB": 1917.81,
+        "free_disk_GiB": 11.83
+      },
+      "peak_pressure": 1,
+      "peak_swap_MiB": 1973.81,
+      "sample_count": 1288
+    }
+  }
+}
