@@ -15,6 +15,24 @@ from .runtime import Runtime
 from .tuning import storage, calibration
 
 
+MTP_MODEL = "mlx-community/Qwen3.5-4B-MLX-4bit"
+
+
+def prediction_head():
+    """Resolve a local head without accepting paths from the web view."""
+    installed = storage() / "mtp.safetensors"
+    if installed.is_file():
+        return installed
+    root = Path(__file__).resolve().parents[1]
+    if getattr(sys, "frozen", False):
+        location = Path(__file__).with_name("mlx-python.txt")
+        if not location.is_file():
+            return None
+        root = Path(location.read_text().strip()).parents[2]
+    local = root / "build/q35/mtp.safetensors"
+    return local if local.is_file() else None
+
+
 def hardware():
     if sys.platform == "darwin":
         try:
@@ -51,7 +69,9 @@ class Bridge:
         return {"models": models, "hardware": hardware(), "state": state}
 
     def models(self):
-        return [asdict(m) for m in scan()]
+        ready = prediction_head() is not None
+        return [dict(asdict(m), mtp=ready if m.chat and m.name == MTP_MODEL else None)
+                for m in scan()]
 
     def save(self, state):
         with self._lock:
@@ -61,10 +81,20 @@ class Bridge:
                 json.dump(state, out, ensure_ascii=False)
             os.replace(out.name, self._state)
 
-    def start(self, task, model, messages, profile):
+    def start(self, task, model, messages, profile, mtp=False):
         with self._lock:
             if self._running or not self._events.empty():
                 raise RuntimeError("Another request is in progress.")
+            head = None
+            if mtp:
+                if model != MTP_MODEL or task != "chat":
+                    raise ValueError("Metal MTP requires a Qwen3.5 4B MLX chat.")
+                head = prediction_head()
+                if head is None:
+                    raise ValueError("Prediction head missing. Rescan Models or turn off Metal MTP.")
+            if self._engine.mlx.mtp != head:
+                self._engine.close()
+                self._engine = Runtime(mtp=head)
             self._running = True
             self._engine.cancelled.clear()
 
