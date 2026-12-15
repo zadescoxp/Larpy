@@ -304,8 +304,67 @@ class PredictionHead(nn.Module):
         return self.norm(self.layers[0](x, mask=mask, cache=cache)[:, -1:, :])
 
 
+# The best candidate from each stride of the vocabulary. Frequent tokens have
+# nearby ids, so strides rarely put two strong candidates in the same bucket.
+_buckets = mx.fast.metal_kernel(
+    name="larpy_bucket_argmax",
+    input_names=["scores"],
+    output_names=["best"],
+    source="""
+    uint lane = thread_position_in_grid.x, bucket = thread_position_in_grid.y;
+    float top = -INFINITY;
+    uint at = bucket;
+    for (uint i=lane*Buckets+bucket; i<scores_shape[0]; i+=32*Buckets)
+        if (float(scores[i]) > top) { top = scores[i]; at = i; }
+    uint id = simd_min(top == simd_max(top) ? at : uint(-1));
+    if (lane == 0) best[bucket] = id;
+    """,
+)
+
+
+class Sketch:
+    """Cheap draft scoring. Shortlist in a small subspace, then score exactly.
+
+    This only picks guesses. The target model still checks its full vocabulary.
+    """
+
+    def __init__(self, embedding, basis, vocab=131072, buckets=1024):
+        if basis.ndim != 2 or basis.shape[0] != 2560 or basis.shape[1] % 64:
+            raise ValueError("Unsupported draft basis")
+        self.embedding = embedding
+        self.basis = basis.astype(mx.bfloat16)
+        self.buckets = buckets
+        parts = []
+        for i in range(0, vocab, 16384):  # Dequantizing it all would need 1.3 GB.
+            rows = slice(i, min(i + 16384, vocab))
+            full = mx.dequantize(embedding.weight[rows], embedding.scales[rows],
+                                 embedding.biases[rows], group_size=64, bits=4)
+            parts.append((full.astype(mx.float32) @ basis).astype(mx.bfloat16))
+            mx.eval(parts[-1])
+        self.table = mx.quantize(mx.concatenate(parts), group_size=64, bits=4)
+        mx.eval(self.table, self.basis)
+
+    def __call__(self, hidden):
+        rough = mx.quantized_matmul(hidden @ self.basis, *self.table, group_size=64, bits=4)
+        ids = _buckets(inputs=[rough.reshape(-1)], template=[("Buckets", self.buckets)],
+                       grid=(32, self.buckets, 1), threadgroup=(32, 1, 1),
+                       output_shapes=[(self.buckets,)], output_dtypes=[mx.uint32])[0]
+        e = self.embedding
+        scores = mx.quantized_matmul(hidden, e.weight[ids], e.scales[ids], e.biases[ids],
+                                     group_size=64, bits=4)
+        return ids[mx.argmax(scores, axis=-1)]
+
+
+def load_basis(path):
+    """Find the optional basis written by scripts/fit_draft_basis.py beside the head."""
+    from pathlib import Path
+
+    path = Path(path).with_name("draft-basis.safetensors")
+    return mx.load(str(path), format="safetensors")["basis"] if path.is_file() else None
+
+
 class Speculator:
-    def __init__(self, model, head, depth=2, vocab=65536):
+    def __init__(self, model, head, depth=2, vocab=65536, basis=None):
         if not 1 <= depth <= 7:
             raise ValueError("Draft depth must be between 1 and 7")
         if not 1 <= vocab <= 248320:
@@ -314,17 +373,22 @@ class Speculator:
         self.head = head
         self.depth = depth
         self.vocab = vocab
+        self.sketch = None if basis is None else Sketch(model.model.embed_tokens, basis)
+
+    def pick(self, hidden):
+        if self.sketch:
+            return self.sketch(hidden)
+        table = self.model.model.embed_tokens
+        return mx.argmax(mx.quantized_matmul(
+            hidden, table.weight[:self.vocab], table.scales[:self.vocab],
+            table.biases[:self.vocab], bits=4, group_size=64), axis=-1)
 
     def propose(self, hidden, ids, cache, depth):
         embedding = self.model.model.embed_tokens
         drafts = []
         for _ in range(depth):
             hidden = self.head(hidden, embedding(ids), cache)
-            logits = mx.quantized_matmul(
-                hidden, embedding.weight[:self.vocab],
-                embedding.scales[:self.vocab], embedding.biases[:self.vocab],
-                bits=4, group_size=64)
-            ids = mx.argmax(logits, axis=-1)
+            ids = self.pick(hidden)
             drafts.append(ids)
         # Only the first pass used verified hidden states. Refill the rest
         # from the target next round, even when the guessed tokens matched.

@@ -18,7 +18,7 @@ def load_speculator(model, path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     module.Decoder(model)  # Check the target before loading the draft layer.
-    return module.Speculator(model, module.PredictionHead(model, path))
+    return module.Speculator(model, module.PredictionHead(model, path), basis=module.load_basis(path))
 
 
 def generate_mtp(engine, prompt, limit, batch, tokenizer, mx, load):

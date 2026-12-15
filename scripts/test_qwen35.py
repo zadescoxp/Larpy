@@ -11,7 +11,7 @@ os.environ["HF_HUB_OFFLINE"] = "1"
 import mlx.core as mx
 from mlx_lm import load
 from larpy.inventory import scan
-from larpy.qwen35 import Decoder, PredictionHead, Speculator, delta_replay, project
+from larpy.qwen35 import Decoder, PredictionHead, Speculator, delta_replay, load_basis, project
 from mlx_lm.models.gated_delta import gated_delta_kernel
 
 NAME = "mlx-community/Qwen3.5-4B-MLX-4bit"
@@ -124,7 +124,8 @@ def main():
     print("All logits match single-token MLX after rejected drafts at widths 1 to 8")
 
     if args.mtp:
-        spec = Speculator(model, PredictionHead(model, args.mtp))
+        spec = Speculator(model, PredictionHead(model, args.mtp), basis=load_basis(args.mtp))
+        print("Draft scoring uses", "the fitted basis" if spec.sketch else "the first 65,536 tokens")
         if args.replay:
             replay(model, tokenizer, spec)
         ids = tokenizer.apply_chat_template(
