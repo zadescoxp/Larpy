@@ -1,5 +1,6 @@
 """Offline GPU integration test. Run from the checkout with the MLX environment."""
 from pathlib import Path
+import argparse
 import os
 import sys
 
@@ -8,15 +9,18 @@ os.environ["HF_HUB_OFFLINE"] = "1"
 import mlx.core as mx
 from mlx_lm import load
 from larpy.inventory import scan
-from larpy.qwen35 import Decoder, delta_states
+from larpy.qwen35 import Decoder, PredictionHead, Speculator, delta_states
 from mlx_lm.models.gated_delta import gated_delta_kernel
 
 NAME = "mlx-community/Qwen3.5-4B-MLX-4bit"
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mtp", type=Path)
+    args = parser.parse_args()
     path = next(m.path for m in scan() if m.chat and m.name == NAME)
-    model, _ = load(Path(path))
+    model, tokenizer = load(Path(path))
     ref = model.make_cache()
     engine = Decoder(model)
     prompt = mx.array([[10, 42, 100, 57, 80]])
@@ -56,11 +60,27 @@ def main():
     state = mx.random.normal((1, 32, 128, 128))
     y, states = delta_states(q, k, v, g, beta, state)
     for i in range(8):
-        args = [x[:, i:i+1] for x in (q, k, v, g, beta)]
-        out, state = gated_delta_kernel(*args, state)
+        step = [x[:, i:i+1] for x in (q, k, v, g, beta)]
+        out, state = gated_delta_kernel(*step, state)
         assert mx.array_equal(out, y[:, i:i+1]).item(), i
         assert mx.array_equal(state, states[i:i+1]).item(), i
     print("All eight Metal checkpoints match sequential updates")
+
+    if args.mtp:
+        spec = Speculator(model, PredictionHead(model, args.mtp))
+        ids = tokenizer.apply_chat_template(
+            [{"role": "user", "content": "Write Python code for binary search."}],
+            tokenize=True, enable_thinking=False, add_generation_prompt=True)
+        tokens = list(spec.generate(ids, 48, set()))
+        assert len(tokens) == 48 and spec.accepted + spec.blocks == 47
+        assert 0 < spec.accepted < spec.proposed
+        assert list(spec.generate(ids, 1, set())) == tokens[:1]
+        assert not list(spec.generate(ids, 8, {tokens[0]}))
+        # Force rejection of all proposals. No draft token may leak.
+        spec.propose = lambda h, x, c, n: mx.zeros((1, n), dtype=mx.uint32)
+        assert list(spec.generate(ids, 48, set())) == tokens
+        assert spec.accepted == 0 and spec.blocks == 47
+        print("Verified token limits, stop tokens and forced rejections")
 
 
 if __name__ == "__main__":

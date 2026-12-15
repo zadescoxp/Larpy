@@ -131,3 +131,110 @@ class Decoder:
             cache.trim(self.width - count)
         self.pending.clear()
         self.width = 0
+
+
+class PredictionHead(nn.Module):
+    """One-layer MTP draft model sharing the target's token embeddings."""
+
+    def __init__(self, model, path):
+        from mlx_lm.models.qwen3_5 import DecoderLayer
+
+        super().__init__()
+        args = model.language_model.args
+        self.fc = nn.Linear(5120, 2560, bias=False)
+        self.layers = [DecoderLayer(args, 3)]
+        self.norm = nn.RMSNorm(2560, eps=1e-6)
+        self.pre_fc_norm_embedding = nn.RMSNorm(2560, eps=1e-6)
+        self.pre_fc_norm_hidden = nn.RMSNorm(2560, eps=1e-6)
+        weights = mx.load(path, format="safetensors")
+        # Upstream Qwen RMSNorm stores a residual relative to one.
+        self.load_weights([(k, v + 1 if v.ndim == 1 else v) for k, v in weights.items()])
+        nn.quantize(self, bits=4, group_size=64)
+        self.eval()
+        mx.eval(self.parameters())
+
+    def __call__(self, hidden, embedded, cache):
+        x = self.fc(mx.concatenate([self.pre_fc_norm_embedding(embedded),
+                                    self.pre_fc_norm_hidden(hidden)], axis=-1))
+        mask = "causal" if x.shape[1] > 1 else None
+        return self.layers[0](x, mask=mask, cache=cache)[:, -1:, :]
+
+
+class Speculator:
+    def __init__(self, model, head, depth=2, vocab=65536):
+        if not 1 <= depth <= 7:
+            raise ValueError("Draft depth must be between 1 and 7")
+        if not 1 <= vocab <= 248320:
+            raise ValueError("Invalid draft vocabulary size")
+        self.model = model
+        self.head = head
+        self.depth = depth
+        self.vocab = vocab
+
+    def propose(self, hidden, ids, cache, depth):
+        embedding = self.model.model.embed_tokens
+        drafts = []
+        for _ in range(depth):
+            hidden = self.head(hidden, embedding(ids), cache)
+            logits = mx.quantized_matmul(
+                self.head.norm(hidden), embedding.weight[:self.vocab],
+                embedding.scales[:self.vocab], embedding.biases[:self.vocab],
+                bits=4, group_size=64)
+            ids = mx.argmax(logits, axis=-1)
+            drafts.append(ids)
+        # Only the first pass used verified hidden states. Refill the rest
+        # from the target next round, even when the guessed tokens matched.
+        cache.trim(depth - 1)
+        return mx.concatenate(drafts, axis=1)
+
+    def generate(self, prompt, limit, stops, batch=512):
+        from mlx_lm.models.cache import KVCache
+
+        if not prompt or limit < 1 or batch < 1:
+            raise ValueError("Expected a prompt and positive token limits")
+        self.accepted = self.proposed = self.blocks = 0
+        engine = Decoder(self.model)
+        cache = KVCache()
+        ids = mx.array([prompt], dtype=mx.uint32)
+        # Mirror MLX-LM's final single-token prefill. Fill the draft KV
+        # using the next *known* token at each position in the prompt.
+        for start in range(0, len(prompt)-1, batch):
+            end = min(start + batch, len(prompt)-1)
+            h = engine.forward(ids[:, start:end])
+            self.head(h, engine.embedding(ids[:, start+1:end+1]), cache)
+            mx.eval([c.state for c in engine.cache], cache.state)
+        hidden = engine.forward(ids[:, -1:])
+        first = mx.argmax(engine.project(hidden[:, -1:, :]), axis=-1)
+        token = first.item()
+        if token in stops:
+            return
+        yield token
+        remaining = limit - 1
+        shifted = first
+        while remaining:
+            depth = min(remaining - 1, self.depth)
+            inputs = shifted[:, -1:]
+            if depth:
+                draft = self.propose(hidden, shifted, cache, depth)
+                inputs = mx.concatenate([inputs, draft], axis=1)
+            states = engine.forward(inputs, verify=True)
+            winners = mx.argmax(engine.project(states), axis=-1)
+            mx.eval(inputs, winners)
+            proposed = inputs.tolist()[0][1:]
+            verified = winners.tolist()[0]
+            count = 1
+            for guess, actual in zip(proposed, verified):
+                if guess != actual:
+                    break
+                count += 1
+            engine.commit(count)
+            self.blocks += 1
+            self.accepted += count - 1
+            self.proposed += depth
+            remaining -= count
+            for token in verified[:count]:
+                if token in stops:
+                    return
+                yield token
+            hidden = states[:, :count]
+            shifted = winners[:, :count]
