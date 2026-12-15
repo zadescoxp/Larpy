@@ -24,6 +24,7 @@ import {
   CodeXml,
   PenLine,
   Cpu,
+  Zap,
   LockKeyhole,
   SlidersHorizontal,
   Feather,
@@ -47,6 +48,7 @@ const defaults = {
   sessions: [],
   model: "",
   profile: "Auto",
+  mtp: false,
   metrics: true,
   motion: true,
   results: {},
@@ -229,6 +231,12 @@ function Message({ item, streaming, metrics, retry }) {
                 <small>
                   {s.prefill ?? "—"} prompt tok/s · {s.load}s load · {s.seconds}
                   s total · {s.profile || item.profile}
+                  {s.backend === "Larpy Metal MTP" && (
+                    <>
+                      {" "}· Metal MTP · {gb(s.peak)} peak · {s.accepted} of{" "}
+                      {s.proposed} draft tokens accepted
+                    </>
+                  )}
                   {s.backend === "MLX" && (
                     <>
                       {" "}
@@ -339,6 +347,9 @@ function Library({ models, refresh, select }) {
   );
 }
 function Composer({
+  mtpReady,
+  mtpOn,
+  toggleMtp,
   model,
   profile,
   choose,
@@ -478,6 +489,22 @@ function Composer({
               </Popover>
             )}
           </div>
+          {mtpReady != null && (
+            <button
+              className="mtp"
+              type="button"
+              aria-pressed={mtpOn}
+              disabled={busy}
+              title={mtpReady
+                ? "Experimental Metal decoding · drafts two tokens · recomputes chat history"
+                : "Prediction head missing · click for setup"}
+              onClick={() => mtpReady ? toggleMtp(!mtpOn) :
+                notice("Run python3 scripts/fetch_qwen_mtp.py in Larpy, then rescan Models.")}
+            >
+              <Zap size={14} fill={mtpOn ? "currentColor" : "none"} />
+              Metal MTP{!mtpReady && " setup"}
+            </button>
+          )}
           <button
             className="send"
             aria-label={busy ? "Stop generation" : "Send message"}
@@ -519,6 +546,8 @@ function App() {
   const patch = (part) => setData((old) => ({ ...old, ...part }));
   const { sessions, model, profile, metrics, motion, results } = data;
   const choices = models.filter((m) => m.chat);
+  const mtpReady = choices.find((m) => m.name === model)?.mtp;
+  const mtpOn = mtpReady === true && data.mtp === true;
   const [editing, edit] = useState(null);
   const [name, setName] = useState("");
   function rename(s) {
@@ -637,7 +666,7 @@ function App() {
       step: 0,
     });
     try {
-      await api().start(kind, model, messages, profile);
+      await api().start(kind, model, messages, profile, kind === "chat" && mtpOn);
       while (true) {
         const events = await api().poll();
         for (const ev of events) {
@@ -885,6 +914,12 @@ function App() {
           )}
           <div className="column composeCol">
             <Composer
+              mtpReady={mtpReady}
+              mtpOn={mtpOn}
+              toggleMtp={(mtp) => {
+                patch({ mtp });
+                notice(mtp ? "Metal MTP on · chat history will be recomputed" : "Standard MLX on");
+              }}
               key={active || "new"}
               model={model}
               profile={profile}
@@ -1092,6 +1127,7 @@ function App() {
                 {isMLX(model) ? "peak MLX memory" : "Ollama’s model allocation"}
                 . Running this test updates Auto for this model. Manual profiles
                 stay selected.
+                {mtpReady != null && " This profile test uses standard MLX."}
               </p>
               {task === "bench" ? (
                 <div className="running">

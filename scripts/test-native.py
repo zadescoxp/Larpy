@@ -9,7 +9,8 @@ from larpy.desktop import Bridge
 
 with tempfile.TemporaryDirectory() as directory:
     bridge = Bridge(Path(directory) / "state.json")
-    if os.getenv("LARPY_TEST_MLX"):
+    mtp = bool(os.getenv("LARPY_TEST_MTP"))
+    if mtp or os.getenv("LARPY_TEST_MLX"):
         bridge.save({"model":"mlx-community/Qwen3.5-4B-MLX-4bit","profile":"Auto"})
     win = webview.create_window('Larpy · UI test',str(Path('larpy/ui/index.html').resolve()),
         js_api=bridge,width=1210,height=790,hidden=True)
@@ -22,6 +23,11 @@ with tempfile.TemporaryDirectory() as directory:
                     break
             print(win.evaluate_js("document.body.innerText.slice(0,460)"), flush=True)
             assert win.evaluate_js("!!document.querySelector('textarea')"), "Bridge did not load"
+            if mtp:
+                assert win.evaluate_js("document.querySelector('.mtp').getAttribute('aria-pressed')") == "false"
+                win.evaluate_js("document.querySelector('.mtp').click();true")
+                time.sleep(.25)
+                assert win.evaluate_js("document.querySelector('.mtp').getAttribute('aria-pressed')") == "true"
             question = "Write a 4-line Python function to add two numbers in a python code block. No other text."
             win.evaluate_js("""(()=>{const el=document.querySelector("textarea");
               Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(el, %s);
@@ -36,9 +42,12 @@ with tempfile.TemporaryDirectory() as directory:
             assert win.evaluate_js("!!document.querySelector('.messageFooter summary')")
             time.sleep(.5)
             assert bridge.load()['state']['sessions'][0]['messages'][-1]['stats']['tps'] > 0
-            if os.getenv("LARPY_TEST_MLX"):
+            if mtp or os.getenv("LARPY_TEST_MLX"):
                 stats = bridge.load()['state']['sessions'][0]['messages'][-1]['stats']
-                assert stats['backend']=="MLX"
+                assert stats['backend'] == ("Larpy Metal MTP" if mtp else "MLX")
+                if mtp:
+                    assert stats["proposed"] > 0
+                    assert win.evaluate_js("document.querySelector('details small').textContent.includes('draft tokens accepted')")
                 assert win.evaluate_js("!!document.querySelector('.snippet .hljs-keyword')")
                 print(stats)
             passed.append(True)

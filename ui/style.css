@@ -1362,3 +1362,26 @@ dialog p {
   background: #213657;
   margin-left: 6px;
 }
+
+.tools .mtp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  height: 30px;
+  border: 1px solid #ffffff20;
+  border-radius: 16px;
+  color: #bec4ce;
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color .2s, border-color .2s, color .2s;
+}
+.tools .mtp:hover:not(:disabled) {
+  border-color: #77abff99;
+  color: #fff;
+}
+.tools .mtp[aria-pressed="true"] {
+  color: #a8cdff;
+  border-color: #529aff70;
+  background: #227aff26;
+}
