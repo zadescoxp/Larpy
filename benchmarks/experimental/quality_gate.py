@@ -38,3 +38,23 @@ def rates(rows):
                 minimum_tps=min(r["stream_tps"] for r in rows),
                 runs_at_75=sum(r["stream_tps"] >= 75 for r in rows),
                 trials=len(rows))
+
+
+def verify_tokens(tokens, choices):
+    """Require one reference decision per generated token, including the last."""
+    if not tokens or len(tokens) != len(choices):
+        raise ValueError("Incomplete token replay")
+    for index, (token, choice) in enumerate(zip(tokens, choices), 1):
+        if token != choice:
+            raise ValueError(f"Reference mismatch at token {index}")
+
+
+def block_budget(rows, target=75):
+    """Show the required verification time at the observed draft acceptance."""
+    blocks = sum(r["blocks"] for r in rows)
+    tokens = sum(r["tokens"] - 1 for r in rows)
+    seconds = sum(r["decode_s"] for r in rows)
+    return dict(tokens_per_block=round(tokens / blocks, 3),
+                ms_per_block=round(1000 * seconds / blocks, 2),
+                target_tps=target,
+                required_ms_per_block=round(1000 * tokens / blocks / target, 2))

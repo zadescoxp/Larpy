@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from benchmarks.experimental.quality_gate import rates, validate
+from benchmarks.experimental.quality_gate import rates, validate, block_budget, verify_tokens
 
 
 class QualityGateTest(unittest.TestCase):
@@ -32,3 +32,17 @@ class QualityGateTest(unittest.TestCase):
         self.sample["runs"].append(self.sample["runs"][0])
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             validate(self.baseline, self.sample)
+
+    def test_block_budget(self):
+        rows = [dict(blocks=10, tokens=21, decode_s=.4)]
+        budget = block_budget(rows)
+        self.assertEqual(budget["tokens_per_block"], 2)
+        self.assertEqual(budget["ms_per_block"], 40)
+        self.assertEqual(budget["required_ms_per_block"], 26.67)
+
+    def test_replay_checks_last_token_and_length(self):
+        verify_tokens([10, 20], [10, 20])
+        with self.assertRaisesRegex(ValueError, "token 2"):
+            verify_tokens([10, 20], [10, 21])
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            verify_tokens([10, 20], [10])
