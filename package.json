@@ -1,0 +1,20 @@
+{
+  "name": "larpy-desktop",
+  "private": true,
+  "version": "0.2.0",
+  "scripts": {
+    "build": "esbuild ui/main.jsx --bundle --minify --loader:.woff=file --loader:.woff2=file --outdir=larpy/ui --asset-names=[name] --define:process.env.NODE_ENV='\"production\"'"
+  },
+  "devDependencies": {
+    "@fontsource/inter": "5.3.0",
+    "dompurify": "3.4.14",
+    "esbuild": "0.25.12",
+    "highlight.js": "11.11.1",
+    "lucide-react": "0.562.0",
+    "marked": "17.0.6",
+    "playwright-core": "1.56.1",
+    "prettier": "3.6.2",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  }
+}

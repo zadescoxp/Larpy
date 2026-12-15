@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+export PYINSTALLER_CONFIG_DIR="$PWD/.pyinstaller"
+npm run build
+mkdir -p build
+# Record the trusted local MLX interpreter in the signed build. No global install.
+set --
+if [ -x .mlx-env/bin/python ]; then
+  printf '%s\n' "$PWD/.mlx-env/bin/python" > build/mlx-python.txt
+  set -- --add-data "build/mlx-python.txt:larpy" --add-data "larpy/mlx_worker.py:larpy"
+fi
+.venv/bin/python -m PyInstaller --noconfirm --distpath "${LARPY_DIST:-dist}" --windowed --name Larpy --icon ui/Larpy.icns --osx-bundle-identifier dev.larpy.desktop --add-data "larpy/ui:larpy/ui" --paths . "$@" scripts/desktop.py
