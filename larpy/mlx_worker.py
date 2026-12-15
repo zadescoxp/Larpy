@@ -11,7 +11,43 @@ def output(**fields):
     print(json.dumps(fields), file=sys.__stdout__, flush=True)
 
 
-def generate(request, model, tokenizer, mx, stream_generate, load, previous):
+def load_speculator(model, path):
+    # The worker runs with -I. Import only our sibling file, never model code.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("qwen35", Path(__file__).with_name("qwen35.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.Decoder(model)  # Check the target before loading the draft layer.
+    return module.Speculator(model, module.PredictionHead(model, path))
+
+
+def generate_mtp(engine, prompt, limit, batch, tokenizer, mx, load):
+    mx.reset_peak_memory()
+    detok = tokenizer.detokenizer
+    start = time.monotonic()
+    first = None
+    count = 0
+    for token in engine.generate(prompt, limit, tokenizer.eos_token_ids, batch):
+        if first is None:
+            first = time.monotonic()
+        count += 1
+        detok.add_token(token)
+        if text := detok.last_segment:
+            output(text=text)
+    detok.finalize()
+    if text := detok.last_segment:
+        output(text=text)
+    end = time.monotonic()
+    first = first or end
+    rate = (count - 1) / (end - first) if count > 1 else 0
+    output(stats=dict(tps=round(rate, 2), tokens=count, load=round(load, 3),
+                      prefill=round(len(prompt) / (first - start), 2),
+                      peak=mx.get_peak_memory(), truncated=count == limit,
+                      cached=0, prompt_tokens=len(prompt), backend="Larpy Metal MTP",
+                      accepted=engine.accepted, proposed=engine.proposed, blocks=engine.blocks))
+
+
+def generate(request, model, tokenizer, mx, stream_generate, load, previous, speculator=None):
     from mlx_lm.models.cache import make_prompt_cache
     messages = request["messages"]
     options = request["options"]
@@ -21,6 +57,9 @@ def generate(request, model, tokenizer, mx, stream_generate, load, previous):
     available = options["num_ctx"] - len(prompt)
     if available < 16:
         raise ValueError("This chat exceeds the selected context. Choose Long context or start a new chat.")
+    if speculator is not None:
+        return generate_mtp(speculator, prompt, min(request["limit"], available),
+                            options["num_batch"], tokenizer, mx, load)
     # The assistant generation suffix can change on the next turn (e.g. Qwen
     # drops the thinking delimiter). Save the stable history before that suffix.
     prefix = previous.get("tokens", [])
@@ -68,11 +107,12 @@ def main():
     model, tokenizer = load(path, tokenizer_config={"trust_remote_code": False,
                                                     "local_files_only": True},
                             trust_remote_code=False)
+    speculator = load_speculator(model, sys.argv[2]) if len(sys.argv) > 2 else None
     delay = time.monotonic() - started
     previous = {}
     for line in sys.stdin:
         try:
-            generate(json.loads(line), model, tokenizer, mx, stream_generate, delay, previous)
+            generate(json.loads(line), model, tokenizer, mx, stream_generate, delay, previous, speculator)
         except Exception as error:
             previous.clear()
             output(error=str(error))

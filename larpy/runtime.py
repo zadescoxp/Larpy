@@ -34,8 +34,8 @@ def metrics(chunk, first):
 
 
 class Runtime:
-    def __init__(self):
-        self.mlx = MLX()
+    def __init__(self, mtp=None):
+        self.mlx = MLX(mtp)
         self.port = int(os.getenv("LARPY_PORT", "11434"))
         self.process = None
         self.current = None
@@ -85,6 +85,11 @@ class Runtime:
         raise RuntimeError("Could not start Ollama. Try running ollama serve.")
 
     def verify(self, model):
+        if self.mlx.mtp is not None:
+            if model != "mlx-community/Qwen3.5-4B-MLX-4bit":
+                raise ValueError("--mtp requires mlx-community/Qwen3.5-4B-MLX-4bit")
+            if not Path(self.mlx.mtp).is_file():
+                raise ValueError("Missing MTP head. Run python scripts/fetch_qwen_mtp.py first.")
         match = next((m for m in scan() if m.name == model and m.chat), None)
         if not match:
             raise ValueError("Select an installed Ollama or supported MLX text model from Models.")

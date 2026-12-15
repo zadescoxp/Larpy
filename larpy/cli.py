@@ -15,6 +15,8 @@ def main():
     chat = subs.add_parser("chat", help="Stream a conversation or a single prompt")
     chat.add_argument("model")
     chat.add_argument("prompt", nargs="?")
+    chat.add_argument("--mtp", metavar="HEAD.safetensors",
+                      help="Experimental Qwen3.5 4B Metal decoder with a local prediction head")
     chat.add_argument("--profile", choices=["Auto", *PROFILES], default="Auto")
     bench = subs.add_parser("bench", help="Compare balanced and low-memory profiles")
     bench.add_argument("model")
@@ -33,7 +35,7 @@ def main():
             if exc.name != "webview":
                 raise
             parser.exit(1, "Desktop support requires the desktop extra. Install with python -m pip install '.[desktop]' from the source directory.\n")
-    engine = Runtime()
+    engine = Runtime(mtp=getattr(args, "mtp", None))
     try:
         if args.cmd in ("bench", "optimize"):
             def progress(event):
@@ -68,6 +70,8 @@ def main():
             messages.append(dict(role="assistant", content="".join(parts)))
             sys.stdout.write("\n")
             sys.stdout.flush()
+            if "proposed" in stats:
+                print(f"Larpy Metal · accepted {stats['accepted']}/{stats['proposed']} drafts", file=sys.stderr)
             print(f"{stats['tps']} tok/s · {stats['tokens']} tokens · first token {stats['first']}s · {stats['profile']} · {stats.get('cached', 0)} cached", file=sys.stderr)
             if args.prompt is not None:
                 break

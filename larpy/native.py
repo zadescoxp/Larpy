@@ -30,7 +30,8 @@ def interpreter():
 
 
 class MLX:
-    def __init__(self):
+    def __init__(self, mtp=None):
+        self.mtp = mtp
         self.process = None
         self.path = None
         self.lock = threading.RLock()
@@ -70,8 +71,11 @@ class MLX:
                     raise RuntimeError("The optional MLX environment is unavailable.")
                 env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
                            HF_HUB_DISABLE_TELEMETRY="1", TOKENIZERS_PARALLELISM="false")
+                command = [str(exe), "-I", "-B", str(ROOT / "mlx_worker.py"), path]
+                if self.mtp is not None:
+                    command.append(str(self.mtp))
                 self.process = subprocess.Popen(
-                    [str(exe), "-I", "-B", str(ROOT / "mlx_worker.py"), path],
+                    command,
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                     text=True, encoding="utf-8", env=env)
                 self.path = path

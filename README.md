@@ -73,3 +73,16 @@ For a wheel installation, install the `mlx` extra on Apple Silicon to run MLX di
 Run `node --test tests/titles.test.mjs` and `.venv/bin/python -m unittest discover -s tests -v` for the backend tests and `node scripts/test-ui.mjs` for the interface smoke test with Chrome and a simulated bridge. The optional `.venv/bin/python scripts/test-native.py` test needs a local Ollama text model. It sends a short sample prompt and uses a temporary chat history. Use `LARPY_TEST_MLX=1 .venv/bin/python scripts/test-native.py` to verify a highlighted MLX response with cached Qwen3.5 4B. Run `.venv/bin/python scripts/test-mlx.py` to compare three follow-ups with and without cache reuse on that model.
 
 Run `scripts/build-mac.sh` to build the local app. The ad hoc signature is for local use. This build has not been notarized or tested on Windows or Linux.
+
+## Experimental Qwen3.5 4B Metal decoder
+
+On Apple Silicon, install the MLX extra and cache the exact `mlx-community/Qwen3.5-4B-MLX-4bit` model. From this checkout, download the prediction head once (about 241 MB from the official Qwen3.5-4B checkpoint), then start a chat.
+
+```sh
+python3 scripts/fetch_qwen_mtp.py
+python3 -m larpy chat mlx-community/Qwen3.5-4B-MLX-4bit --mtp build/q35/mtp.safetensors
+```
+
+The CLI loads the local prediction head and drafts two tokens at a time. Only the draft uses a shortened vocabulary. The main model scores the whole vocabulary for each position. Larpy commits the matching prefix and the main model's next token, using Metal checkpoints to restore the recurrent state. MLX and MLX-LM supply the runtime, tokenizer, base model, and several layer operations. The experimental decoder recomputes the prompt each turn and uses greedy decoding. Batched arithmetic can change close token choices compared with normal MLX. Omit `--mtp` for the default model path and conversation cache.
+
+Run `python3 scripts/test_qwen35.py --mtp build/q35/mtp.safetensors` with the MLX interpreter to check state rollback and generation. The setup script needs curl and verifies both byte ranges. Model weights stay local and are subject to the [original checkpoint license](https://huggingface.co/Qwen/Qwen3.5-4B).
