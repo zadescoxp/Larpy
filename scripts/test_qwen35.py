@@ -11,14 +11,17 @@ os.environ["HF_HUB_OFFLINE"] = "1"
 import mlx.core as mx
 from mlx_lm import load
 from larpy.inventory import scan
-from larpy.qwen35 import Decoder, PredictionHead, Speculator, delta_states
+from larpy.qwen35 import Decoder, PredictionHead, Speculator, delta_replay, project
 from mlx_lm.models.gated_delta import gated_delta_kernel
 
 NAME = "mlx-community/Qwen3.5-4B-MLX-4bit"
 
 
-def reference(model, prompt, tokens, width):
-    """Teacher-force the candidate tokens through the unmodified model."""
+def reference(model, prompt, tokens, width=1):
+    """Teacher-force the candidate tokens through the unmodified model.
+
+    Width 1 is plain greedy MLX decoding. Wider blocks round differently.
+    """
     cache = model.make_cache()
     model(mx.array([prompt[:-1]]), cache=cache)
     mx.eval([c.state for c in cache])
@@ -40,12 +43,12 @@ def replay(model, tokenizer, spec):
             enable_thinking=False, add_generation_prompt=True)
         tokens = list(spec.generate(prompt, 128, tokenizer.eos_token_ids))
         assert len(tokens) == 128
-        target = reference(model, prompt, tokens, spec.depth + 1)
-        assert target == tokens, (index, "batched reference mismatch")
+        assert reference(model, prompt, tokens) == tokens, (index, "greedy MLX mismatch")
         digest = hashlib.sha256(tokenizer.decode(tokens).encode()).hexdigest()
         matches = [r["mode"] for r in report["runs"]
                    if r["trial"] == 1 and r["prompt"] == index and r["sha256"] == digest]
-        print("Prompt", index, "all 128 batched choices verified, saved hashes matching", matches)
+        assert "mlx" in matches, (index, "saved standard MLX output mismatch")
+        print("Prompt", index, "all 128 single-token MLX choices verified")
 
 
 def main():
@@ -57,50 +60,68 @@ def main():
         parser.error("--replay requires --mtp")
     path = next(m.path for m in scan() if m.chat and m.name == NAME)
     model, tokenizer = load(Path(path))
-    ref = model.make_cache()
-    engine = Decoder(model)
-    prompt = mx.array([[10, 42, 100, 57, 80]])
-    expected = model(prompt, cache=ref)
-    actual = engine.project(engine.forward(prompt))
-    assert mx.array_equal(expected, actual).item()
-    # The reference uses different matmul reductions at different widths.
-    # Compare equal widths, then independently check every recurrent prefix.
-    for width in (1, 2, 3, 4, 8):
-        ids = mx.arange(width)[None, :] + 100
-        expected = model(ids, cache=ref)
-        actual = engine.project(engine.forward(ids, verify=True))
-        engine.commit(width)
-        assert mx.array_equal(expected, actual).item(), width
-        for i, (a, b) in enumerate(zip(ref, engine.cache)):
-            if i % 4 == 3:
-                assert a.offset == b.offset
-            else:
-                assert mx.array_equal(a[0], b[0]).item(), i
-                assert mx.array_equal(a[1], b[1]).item(), i
-        print("Reference logits and states match at width", width)
-
-    offset = engine.cache[3].offset
-    engine.forward(mx.array([[10, 9, 8, 7]]), verify=True)
-    checkpoints = list(engine.pending)
-    engine.commit(2)
-    for cache, conv, history in checkpoints:
-        assert mx.array_equal(cache[0], conv[:, 2:5]).item()
-        assert mx.array_equal(cache[1], history[1:2]).item()
-    assert all(c.offset == offset + 2 for c in engine.cache[3::4])
-
     mx.random.seed(17)
+    layers = model.model.layers
+    for layer in (layers[0].linear_attn.in_proj_qkv, layers[0].linear_attn.in_proj_a,
+                  layers[0].linear_attn.out_proj, layers[0].mlp.down_proj,
+                  layers[3].self_attn.q_proj, model.model.embed_tokens):
+        x = mx.random.normal((1, 8, layer.weight.shape[1] * 8)).astype(mx.bfloat16)
+        single = mx.concatenate([mx.quantized_matmul(
+            x[:, i:i+1], layer.weight, layer.scales, layer.biases, bits=4, group_size=64)
+            for i in range(8)], axis=1)
+        for width in range(1, 9):
+            assert mx.array_equal(project(layer, x[:, :width]), single[:, :width]).item(), width
+    print("Multi-row projections match single-token MLX at widths 1 to 8")
+
     q, k, v = [mx.random.normal((1, 8, heads, 128)).astype(mx.bfloat16)
                for heads in (16, 16, 32)]
     g = mx.random.uniform(shape=(1, 8, 32))
     beta = mx.random.uniform(shape=g.shape).astype(mx.bfloat16)
-    state = mx.random.normal((1, 32, 128, 128))
-    y, states = delta_states(q, k, v, g, beta, state)
+    start = state = mx.random.normal((1, 32, 128, 128))
+    outs, states = [], [state]
     for i in range(8):
-        step = [x[:, i:i+1] for x in (q, k, v, g, beta)]
-        out, state = gated_delta_kernel(*step, state)
-        assert mx.array_equal(out, y[:, i:i+1]).item(), i
-        assert mx.array_equal(state, states[i:i+1]).item(), i
-    print("All eight Metal checkpoints match sequential updates")
+        out, state = gated_delta_kernel(*[x[:, i:i+1] for x in (q, k, v, g, beta)], state)
+        outs.append(out)
+        states.append(state)
+    for keep in range(5):
+        old = [x[:, :4] for x in (q, k, v, g, beta)]
+        new = [x[:, keep:keep+3] for x in (q, k, v, g, beta)]
+        out, state = delta_replay(old, keep, new, start)
+        assert mx.array_equal(state, states[keep]).item(), keep
+        assert mx.array_equal(out, mx.concatenate(outs[keep:keep+3], axis=1)).item(), keep
+    print("Replayed recurrent states match sequential MLX updates")
+
+    # Decode fixed text with rejected guesses appended to each block. Every
+    # logit for a kept token must equal stock MLX running one token at a time.
+    prompt = mx.array([list(range(1000, 1040))])
+    tokens = mx.random.randint(100, 60000, (32,)).tolist()
+    cache = model.make_cache()
+    mx.eval(model(prompt, cache=cache))
+    expected = []
+    for token in tokens:
+        expected.append(model(mx.array([[token]]), cache=cache)[0, 0])
+        mx.eval(expected[-1])
+    engine = Decoder(model)
+    mx.eval(engine.prefill(prompt))
+    position = 0
+    for width, keep in [(3, 2), (1, 1), (5, 1), (8, 8), (4, 3), (2, 1), (7, 4),
+                        (3, 3), (3, 1), (2, 2), (6, 6)]:
+        block = tokens[position:position+keep] + [7] * (width - keep)
+        logits = engine.logits(engine.verify(mx.array([block])))
+        for i in range(keep):
+            assert mx.array_equal(logits[0, i], expected[position+i]).item(), (width, keep, i)
+        engine.commit(keep)
+        position += keep
+        assert all(c.offset == 40 + position for c in engine.cache[3::4])
+    assert position == len(tokens)
+    for bad in (0, 9):
+        try:
+            engine.commit(bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid commit accepted")
+    print("All logits match single-token MLX after rejected drafts at widths 1 to 8")
 
     if args.mtp:
         spec = Speculator(model, PredictionHead(model, args.mtp))

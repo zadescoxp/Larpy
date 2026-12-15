@@ -7,10 +7,12 @@ from benchmarks.experimental.quality_gate import rates, validate, block_budget, 
 class QualityGateTest(unittest.TestCase):
     def setUp(self):
         self.baseline = dict(model="m", prompts=["test"], runs=[
-            dict(mode="mtp", trial=i, prompt=0, tokens=101, sha256="same",
+            dict(mode="mlx", trial=i, prompt=0, tokens=101, sha256="same",
                  decode_s=s, wall_s=s+.5, stream_tps=100/s)
             for i, s in enumerate([1, 1, 4], 1)])
         self.sample = copy.deepcopy(self.baseline)
+        for run in self.sample["runs"]:
+            run["mode"] = "mtp"
 
     def test_stalls_count_even_when_median_passes(self):
         result = rates(validate(self.baseline, self.sample))
@@ -24,6 +26,10 @@ class QualityGateTest(unittest.TestCase):
             copy_run["runs"][0][key] = value
             with self.assertRaisesRegex(ValueError, "Output changed"):
                 validate(self.baseline, copy_run)
+
+    def test_saved_mtp_text_is_not_a_reference(self):
+        self.baseline["runs"] += [dict(r, mode="mtp", sha256="drift") for r in self.baseline["runs"]]
+        self.assertEqual(len(validate(self.baseline, self.sample)), 3)
 
     def test_missing_or_duplicate_fails(self):
         self.sample["runs"].pop()

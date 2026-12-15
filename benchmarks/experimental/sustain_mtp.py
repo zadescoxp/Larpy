@@ -1,4 +1,4 @@
-"""Measure an uninterrupted session and replay each token with stock batched MLX."""
+"""Measure an uninterrupted session and replay each token with stock single-token MLX."""
 import argparse
 import hashlib
 import json
@@ -88,7 +88,7 @@ def main():
         # Replay after the timed session to keep the four generations back-to-back.
         for row in rows:
             tokens = row.pop("output")
-            choices = reference(model, row.pop("ids"), tokens, 3)
+            choices = reference(model, row.pop("ids"), tokens)
             verify_tokens(tokens, choices)
             row["sha256"] = hashlib.sha256(tokenizer.decode(tokens).encode()).hexdigest()
         result = dict(model=NAME, runs=rows, verified=rates(rows), budget=block_budget(rows),
