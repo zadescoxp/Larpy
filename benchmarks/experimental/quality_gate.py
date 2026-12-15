@@ -13,13 +13,12 @@ def index_runs(report):
 
 
 def validate(reference, candidate, mode="mtp"):
-    """Require identical workloads and the text standard MLX saved for each trial."""
+    """Require identical workloads and decoded text, including every repetition."""
     if any(reference[k] != candidate[k] for k in ("model", "prompts")):
         raise ValueError("Model or prompts changed")
     expected = index_runs(reference)
     measured = index_runs(candidate)
-    expected = {(mode, *k[1:]): run for k, run in expected.items() if k[0] == "mlx"}
-    expected_keys = set(expected)
+    expected_keys = {k for k in expected if k[0] == mode}
     if not expected_keys or {k for k in measured if k[0] == mode} != expected_keys:
         raise ValueError("Missing or unexpected trials")
     for key in sorted(expected_keys):
