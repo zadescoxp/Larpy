@@ -1,0 +1,67 @@
+"""Offline GPU integration test. Run from the checkout with the MLX environment."""
+from pathlib import Path
+import os
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+os.environ["HF_HUB_OFFLINE"] = "1"
+import mlx.core as mx
+from mlx_lm import load
+from larpy.inventory import scan
+from larpy.qwen35 import Decoder, delta_states
+from mlx_lm.models.gated_delta import gated_delta_kernel
+
+NAME = "mlx-community/Qwen3.5-4B-MLX-4bit"
+
+
+def main():
+    path = next(m.path for m in scan() if m.chat and m.name == NAME)
+    model, _ = load(Path(path))
+    ref = model.make_cache()
+    engine = Decoder(model)
+    prompt = mx.array([[10, 42, 100, 57, 80]])
+    expected = model(prompt, cache=ref)
+    actual = engine.project(engine.forward(prompt))
+    assert mx.array_equal(expected, actual).item()
+    # The reference uses different matmul reductions at different widths.
+    # Compare equal widths, then independently check every recurrent prefix.
+    for width in (1, 2, 3, 4, 8):
+        ids = mx.arange(width)[None, :] + 100
+        expected = model(ids, cache=ref)
+        actual = engine.project(engine.forward(ids, verify=True))
+        engine.commit(width)
+        assert mx.array_equal(expected, actual).item(), width
+        for i, (a, b) in enumerate(zip(ref, engine.cache)):
+            if i % 4 == 3:
+                assert a.offset == b.offset
+            else:
+                assert mx.array_equal(a[0], b[0]).item(), i
+                assert mx.array_equal(a[1], b[1]).item(), i
+        print("Reference logits and states match at width", width)
+
+    offset = engine.cache[3].offset
+    engine.forward(mx.array([[10, 9, 8, 7]]), verify=True)
+    checkpoints = list(engine.pending)
+    engine.commit(2)
+    for cache, conv, history in checkpoints:
+        assert mx.array_equal(cache[0], conv[:, 2:5]).item()
+        assert mx.array_equal(cache[1], history[1:2]).item()
+    assert all(c.offset == offset + 2 for c in engine.cache[3::4])
+
+    mx.random.seed(17)
+    q, k, v = [mx.random.normal((1, 8, heads, 128)).astype(mx.bfloat16)
+               for heads in (16, 16, 32)]
+    g = mx.random.uniform(shape=(1, 8, 32))
+    beta = mx.random.uniform(shape=g.shape).astype(mx.bfloat16)
+    state = mx.random.normal((1, 32, 128, 128))
+    y, states = delta_states(q, k, v, g, beta, state)
+    for i in range(8):
+        args = [x[:, i:i+1] for x in (q, k, v, g, beta)]
+        out, state = gated_delta_kernel(*args, state)
+        assert mx.array_equal(out, y[:, i:i+1]).item(), i
+        assert mx.array_equal(state, states[i:i+1]).item(), i
+    print("All eight Metal checkpoints match sequential updates")
+
+
+if __name__ == "__main__":
+    main()
