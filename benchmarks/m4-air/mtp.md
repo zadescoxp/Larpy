@@ -32,3 +32,21 @@ python3 scripts/test_qwen35.py --mtp build/q35/mtp.safetensors --replay
 ```
 
 [Raw timings, output hashes and prompts](mtp.json)
+
+## Follow-up experiment with asynchronous Metal scheduling
+
+The current decoder submits intermediate GPU work after layers 4, 12, 20 and 28 while Python constructs later operations. It keeps the two-token draft width. More aggressive variable-width experiments changed at least one token compared with the fixed-width batched reference and were excluded.
+
+**The 75 tokens/s target was reached on binary search only.** The first comparison isolated the scheduling change by alternating both versions in one process with the same loaded model and head. Each generated 128 tokens per prompt, twice, swapping order in round two. Timing starts after the first token. Every response hash matched the original MTP benchmark. The median relative improvement across the ten pairs was 7.94%.
+
+| Prompt | Original round 1 | Scheduled round 1 | Original round 2 | Scheduled round 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Electricity | 52.64 | 57.73 | 53.93 | 57.90 |
+| Ocean currents | 49.39 | 53.78 | 49.40 | 52.82 |
+| Computing history | 53.04 | 57.11 | 52.35 | 56.55 |
+| Linked-list reversal | 62.88 | 68.40 | 62.87 | 66.18 |
+| Binary search | 70.20 | 75.72 | 69.10 | 75.50 |
+
+A [separate 30-generation run](mtp-scheduled.json) used the original five-prompt benchmark script and worker timing. Its medians were **54.47 tokens/s scheduled MTP** and **35.15 standard MLX**, or 51.84 and 33.77 including prompt time. No MTP run reached 75 in that test. Both engines ran more slowly than in the earlier session. Use the alternating pairs above to assess the scheduling change. Memory pressure remained normal and sampled swap usage never exceeded the starting level.
+
+The desktop comparison uses a different mix of two coding prompts and one explanation. Its smoke test returned 64.48 tokens/s with MTP and 35.16 with MLX including prompt time. The desktop does not use these results to set Auto.
