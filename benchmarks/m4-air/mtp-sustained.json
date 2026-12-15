@@ -1,0 +1,67 @@
+{
+  "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+  "runs": [
+    {
+      "prompt": "Write a 1500-word beginner's guide to reading a weather map, including worked examples.",
+      "tokens": 512,
+      "stream_tps": 55.92,
+      "decode_s": 9.138166124997952,
+      "wall_s": 9.274423457998637,
+      "accepted": 273,
+      "proposed": 475,
+      "blocks": 238,
+      "sha256": "8d666a047af4b70dc34b5b3e97c04382ea6ce7186fe4a8006172bc0713f9a3b4"
+    },
+    {
+      "prompt": "Write a complete Python implementation of an LRU cache with time-based expiry, then a comprehensive unittest suite with at least ten cases and detailed explanations.",
+      "tokens": 512,
+      "stream_tps": 56.45,
+      "decode_s": 9.052340416001243,
+      "wall_s": 9.281182208000246,
+      "accepted": 274,
+      "proposed": 472,
+      "blocks": 237,
+      "sha256": "fe2096e95d2ff478b2af4381eaa1c59cde380aed9c0f9bed20f1dc64e450e6e0"
+    },
+    {
+      "prompt": "Prepare a detailed ten-day itinerary for visiting a fictional city. Give a morning, afternoon and evening plan for each day and explain all your choices.",
+      "tokens": 512,
+      "stream_tps": 52.79,
+      "decode_s": 9.679209416000958,
+      "wall_s": 9.92143875000329,
+      "accepted": 259,
+      "proposed": 504,
+      "blocks": 252,
+      "sha256": "1799d8b78267bb4defd2a52d5248bcdd39d7660a1e8f722a36df9f29110f3080"
+    },
+    {
+      "prompt": "Write a Python CSV streaming parser from scratch. Include detailed comments, edge cases, tests and a walkthrough of the algorithm.",
+      "tokens": 512,
+      "stream_tps": 55.32,
+      "decode_s": 9.237361374998727,
+      "wall_s": 9.474961541000084,
+      "accepted": 272,
+      "proposed": 477,
+      "blocks": 239,
+      "sha256": "53827b2f8acdeeb963cc0ac511c09c69d70570eb383c3fce85b340345f1c0429"
+    }
+  ],
+  "verified": {
+    "decode_tps": 55.08,
+    "wall_tps": 53.96,
+    "median_tps": 55.620000000000005,
+    "minimum_tps": 52.79,
+    "runs_at_75": 0,
+    "trials": 4
+  },
+  "budget": {
+    "tokens_per_block": 2.116,
+    "ms_per_block": 38.41,
+    "target_tps": 75,
+    "required_ms_per_block": 28.21
+  },
+  "initial_swap_MiB": 2710.75,
+  "peak_swap_MiB": 2710.75,
+  "peak_pressure": 1,
+  "peak_mlx_bytes": 2793902986
+}

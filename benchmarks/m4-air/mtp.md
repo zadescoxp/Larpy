@@ -50,3 +50,33 @@ The current decoder submits intermediate GPU work after layers 4, 12, 20 and 28 
 A [separate 30-generation run](mtp-scheduled.json) used the original five-prompt benchmark script and worker timing. Its medians were **54.47 tokens/s scheduled MTP** and **35.15 standard MLX**, or 51.84 and 33.77 including prompt time. No MTP run reached 75 in that test. Both engines ran more slowly than in the earlier session. Use the alternating pairs above to assess the scheduling change. Memory pressure remained normal and sampled swap usage never exceeded the starting level.
 
 The desktop comparison uses a different mix of two coding prompts and one explanation. Its smoke test returned 64.48 tokens/s with MTP and 35.16 with MLX including prompt time. The desktop does not use these results to set Auto.
+
+## Sustained throughput and quality
+
+Count all tokens after the first in each response and divide by total decode time, including stalls. The two earlier sessions each produced 1,905 such tokens in 861 verification blocks. At 2.213 tokens per block, sustaining 75 tokens/s requires **29.50 ms per block** including drafting, verification and host overhead.
+
+| Archived session | Combined tokens/s | ms/block | Runs at or above 75 |
+| --- | ---: | ---: | ---: |
+| [Original](mtp.json) | 60.62 | 36.50 | 1/15 |
+| [Scheduled](mtp-scheduled.json) | 53.82 | 41.11 | 0/15 |
+
+These estimates reconstruct elapsed time from rounded rates. All 15 scheduled outputs matched the saved MTP hashes. The sessions ran under different conditions.
+
+Single exploratory passes over the same five 128-token prompts averaged 61.10 tokens/s with an 8-bit prediction head, 60.66 with earlier draft dispatch and 61.08 with packed projections and scheduling changes. All matched the five text hashes with two draft tokens. The packed variant peaked at 77.41 on binary search. With three draft tokens the 8-bit experiment changed the computing-history response. None of these variants shipped.
+
+Run from the project root on Apple silicon with the local model and head installed. Choose fresh output paths.
+
+```sh
+.mlx-env/bin/python benchmarks/experimental/compare_mtp.py --mtp-only --output build/q35/quality.json
+.mlx-env/bin/python benchmarks/experimental/sustain_mtp.py --output build/q35/sustain.json
+```
+
+The first test checks all saved MTP responses. The second generates four consecutive 512-token responses after warmup, then checks every greedy choice against the unmodified MLX model using three-position batches. This checks agreement at the chosen batch width. Single-token MLX can round differently. The long test aborts on elevated memory pressure, a sampled swap increase over 128 MiB, early termination or a token mismatch.
+
+### Four new prompts on the M4 Air
+
+The [completed run](mtp-sustained.json) achieved **55.08 tokens/s** across 2,044 post-first tokens, or **53.96 tokens/s** including prompt time with the model warm. Weather, cache implementation, itinerary and CSV parser scored 55.92, 56.45, 52.79 and 55.32 respectively. All 2,048 tokens matched the batched reference. This covers about 37 seconds of decoding, too short to establish thermal steady state.
+
+An initial attempt stopped on a memory warning. After recovery, pressure stayed normal throughout the completed run and sampled swap never exceeded its starting value. Peak MLX allocation was 2.60 GiB.
+
+With 2.116 tokens per block on this workload, reaching 75 requires reducing average block time from 38.41 to 28.21 ms (26.6%) at unchanged acceptance. At unchanged block time it would require 2.88 tokens per block, close to the three-token maximum.
