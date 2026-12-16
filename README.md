@@ -8,7 +8,7 @@ Open `dist/Larpy.app` on the Mac where you built it. The app uses the system web
 
 - Choose a model in the top left of the chat. Click the cat to make her jump.
 - Press Enter to send or Shift+Enter for a new line. The plus button attaches UTF-8 text. Attachments count toward context.
-- Open **Models** to rescan Ollama and Hugging Face. On Apple Silicon, complete MLX Community Qwen3.5 and Gemma 4 snapshots with supported tokenizers can run directly. Other Hugging Face weights and speech models are inventory only. A present file is not a guarantee that a runtime can load it.
+- Open **Models** to rescan Ollama and Hugging Face. On Apple Silicon, complete MLX Community Qwen3.5, Qwen3-8B-4bit and Gemma 4 snapshots with supported tokenizers can run directly. Other Hugging Face weights and speech models are inventory only. A present file is not a guarantee that a runtime can load it.
 - Hover over a recent chat and use the pencil to rename it. Search includes custom titles. **Use automatic title** returns to a short title based on the first substantive prompt, skipping common greetings. Existing automatic titles are refreshed when opened in this version.
 - Fenced code blocks get a language label and a **Copy code** button. Use language labels like `python`, `js`, or `rust` for highlighting. Unknown languages fall back to plain text.
 - Open **Benchmarks** to compare two profiles. **Use profile** applies the selection to future requests. The composer also offers a longer context.
@@ -100,3 +100,20 @@ Larpy loads the local prediction head and drafts two tokens at a time. Only the 
 Run `python3 scripts/test_qwen35.py --mtp build/q35/mtp.safetensors` with the MLX interpreter to check state rollback and generation. The setup script needs curl and verifies both byte ranges. Model weights stay local and are subject to the [original checkpoint license](https://huggingface.co/Qwen/Qwen3.5-4B).
 
 [Qwen3.5 4B paired benchmark and output checks](benchmarks/m4-air/mtp.md)
+
+## Qwen3 8B on Apple silicon
+
+Use the [4-bit MLX checkpoint](https://huggingface.co/mlx-community/Qwen3-8B-4bit/tree/545dc4251c05440727734bcd94334791f6ab0192). The weights take about 4.61 GB on disk. Skip the first command if you already have this snapshot.
+
+```sh
+.mlx-env/bin/python -c 'from huggingface_hub import snapshot_download; snapshot_download("mlx-community/Qwen3-8B-4bit", revision="545dc4251c05440727734bcd94334791f6ab0192", allow_patterns=["*.json", "merges.txt", "model.safetensors"])'
+.venv/bin/python -m larpy chat mlx-community/Qwen3-8B-4bit
+```
+
+In desktop, rescan Models and select **Qwen 3 8B**. Calibration starts automatically in both interfaces. Expand reply metrics for the selected dispatch schedule and idle cache limit. The 4B MTP toggle applies only to Qwen3.5.
+
+The 8B worker times standard MLX dispatch and intermediate submissions every 6 or 12 layers during the first 96 eligible decode intervals. It keeps standard dispatch unless another schedule reduces median latency by more than 3%. Calibration resets when the worker exits. The model uses the same full-vocabulary greedy decoder during tuning and chat. The worker checks macOS memory pressure before and after loading and during generation. A warning ends the worker and releases the model.
+
+For prompts of at least 96 tokens, the worker retains matching history by trimming attention cache offsets after generation. Editing the prefix invalidates reuse. The separate context profiles still control maximum sequence length and prefill batch size.
+
+[Read the M4 Air comparison and reproduce the token checks](benchmarks/m4-air/qwen8.md).
