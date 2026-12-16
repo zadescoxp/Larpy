@@ -24,3 +24,63 @@ class MetalTests(unittest.TestCase):
             old = s.stats()
             s.observe(5)
             self.assertEqual(s.stats(), old)
+
+    def test_qwen8_keeps_stock_dispatch_unless_clear_win(self):
+        from larpy.mlx_worker import Qwen8Schedule
+
+        for gain, winner in [(.02, 0), (.1, 6)]:
+            schedule = Qwen8Schedule({})
+            for _ in range(96):
+                schedule.observe(1 - gain if schedule.stride == 6 else 1)
+            self.assertTrue(schedule.ready)
+            self.assertEqual(schedule.stride, winner)
+            self.assertEqual([len(v) for v in schedule.samples.values()], [24]*3)
+            self.assertFalse(schedule.dispatch(6, 512))
+            self.assertFalse(schedule.dispatch(36, 1))
+            self.assertEqual(bool(schedule.dispatch(6, 1)), bool(winner))
+
+    def test_qwen8_excludes_prompt_and_final_flush(self):
+        from larpy.mlx_worker import Qwen8Schedule
+        from types import SimpleNamespace
+        schedule = Qwen8Schedule({})
+        parts = [SimpleNamespace(finish_reason=r) for r in [None, None, None, "stop"]]
+        for _ in range(2):
+            self.assertEqual(list(schedule.stream(parts)), parts)
+        self.assertEqual(schedule.count, 4)
+
+    def test_qwen8_rewinds_all_layers_without_copy(self):
+        from larpy.mlx_worker import retain_history
+
+        class Layer:
+            def __init__(self, offset):
+                self.offset = offset
+
+            def is_trimmable(self):
+                return True
+
+            def trim(self, n):
+                self.offset -= n
+
+        previous = {}
+        layers = [Layer(5), Layer(1)]
+        retain_history(previous, [1, 2], layers)
+        self.assertEqual(previous, {})
+        self.assertEqual(layers[0].offset, 5)
+        layers[1].offset = 5
+        retain_history(previous, [1, 2], layers)
+        self.assertIs(previous["cache"], layers)
+        self.assertEqual([layer.offset for layer in layers], [2, 2])
+
+    def test_pressure_warning_exits_isolated_worker(self):
+        from unittest.mock import patch
+        from larpy.mlx_worker import check_pressure
+
+        def read_level(name, level, *args):
+            level._obj.value = 2
+            return 0
+
+        with patch("ctypes.CDLL") as library, patch("larpy.mlx_worker.output") as output:
+            library.return_value.sysctlbyname.side_effect = read_level
+            with self.assertRaises(SystemExit):
+                check_pressure()
+            self.assertIn("Memory pressure", output.call_args.kwargs["error"])

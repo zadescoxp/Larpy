@@ -14,6 +14,7 @@ class MetalSchedule:
     # Rotate order to distribute warm-up and thermal drift across candidates.
     order = (8, 4, 16, 16, 4, 8, 4, 8, 16, 16, 8, 4)
     window = 6
+    settle = 1
 
     def __init__(self, info):
         self.device = info.get("device_name", "Metal")
@@ -22,7 +23,7 @@ class MetalSchedule:
         ram = info.get("memory_size") or 16 * 1024 * mib
         working = info.get("max_recommended_working_set_size") or ram
         self.cache_mib = max(16, min(256, ram // (256*mib), working // (128*mib)))
-        self.stride = 8
+        self.stride = self.order[0]
         self.samples = {k: [] for k in self.order}
         self.count = 0
         self.ready = False
@@ -30,8 +31,7 @@ class MetalSchedule:
     def observe(self, seconds):
         if self.ready:
             return
-        # Discard the first block of each window to allow dispatch to settle.
-        if self.count % self.window:
+        if self.count % self.window >= self.settle:
             self.samples[self.stride].append(seconds)
         self.count += 1
         index = self.count // self.window
@@ -40,7 +40,8 @@ class MetalSchedule:
             return
         times = {k: statistics.median(v) for k, v in self.samples.items()}
         fastest = min(times, key=times.get)
-        self.stride = fastest if times[fastest] < .97 * times[8] else 8
+        base = self.order[0]
+        self.stride = fastest if times[fastest] < .97 * times[base] else base
         self.ready = True
 
     def stats(self):
@@ -50,8 +51,51 @@ class MetalSchedule:
                                for k, v in self.samples.items() if v})
 
 
-def configure_metal(mx):
-    schedule = MetalSchedule(mx.device_info())
+class Qwen8Schedule(MetalSchedule):
+    """Compare stock MLX submission with intermediate dispatches on decode only."""
+
+    order = (0, 6, 12, 12, 6, 0, 6, 0, 12, 12, 0, 6)
+    # MLX-LM submits one token ahead. Skip pipeline transitions on each switch.
+    window = 8
+    settle = 2
+
+    def dispatch(self, layer, length):
+        return length == 1 and self.stride and layer % self.stride == 0 and layer < 36
+
+    def stream(self, parts):
+        previous = None
+        for part in parts:
+            if not self.ready:
+                now = time.perf_counter()
+                if previous is not None and part.finish_reason is None:
+                    self.observe(now - previous)
+                previous = now
+            yield part
+
+
+def install_qwen8(model, schedule, mx):
+    """Wrap only possible submission boundaries. Leave the original layers intact."""
+    import mlx.nn as nn
+
+    class Dispatch(nn.Module):
+        def __init__(self, block, index):
+            super().__init__()
+            self.block = block
+            self.index = index
+
+        def __call__(self, x, *args, **kwargs):
+            result = self.block(x, *args, **kwargs)
+            if schedule.dispatch(self.index, result.shape[1]):
+                mx.async_eval(result)
+            return result
+
+    layers = model.model.layers
+    for index in range(6, len(layers), 6):
+        layers[index-1] = Dispatch(layers[index-1], index)
+
+
+def configure_metal(mx, policy=MetalSchedule):
+    schedule = policy(mx.device_info())
     mx.set_cache_limit(schedule.cache_mib * 1024**2)
     return schedule
 
@@ -97,7 +141,16 @@ def generate_mtp(engine, prompt, limit, batch, tokenizer, mx, load):
                       accepted=engine.accepted, proposed=engine.proposed, blocks=engine.blocks))
 
 
-def generate(request, model, tokenizer, mx, stream_generate, load, previous, speculator=None):
+def retain_history(previous, history, cache):
+    """Qwen3 has only trimmable KV layers. Drop decode offsets after streaming."""
+    if not cache or not all(c.is_trimmable() and c.offset >= len(history) for c in cache):
+        return
+    for layer in cache:
+        layer.trim(layer.offset - len(history))
+    previous.update(tokens=history, cache=cache)
+
+
+def generate(request, model, tokenizer, mx, stream_generate, load, previous, speculator=None, schedule=None):
     from mlx_lm.models.cache import make_prompt_cache
     messages = request["messages"]
     options = request["options"]
@@ -121,30 +174,54 @@ def generate(request, model, tokenizer, mx, stream_generate, load, previous, spe
     cached = position = len(prefix)
     start = time.monotonic()
     mx.reset_peak_memory()
+    retained = None
     if request["reuse"] and len(prompt) >= 96:
         history = tokenizer.apply_chat_template(
             messages, tokenize=True, add_generation_prompt=False, enable_thinking=False
         )
         if position < len(history) < len(prompt) and prompt[:len(history)] == history:
-            while position < len(history):
-                end = min(position + options["num_batch"], len(history))
-                model(mx.array([prompt[position:end]]), cache=cache)
-                mx.eval([layer.state for layer in cache])
-                position = end
-            # Generation mutates recurrent layers as well as attention offsets.
-            previous.update(tokens=history, cache=copy.deepcopy(cache))
+            if isinstance(schedule, Qwen8Schedule):
+                # Let stock MLX prefill normally, preserving its chunk boundaries.
+                retained = history
+            else:
+                while position < len(history):
+                    end = min(position + options["num_batch"], len(history))
+                    model(mx.array([prompt[position:end]]), cache=cache)
+                    mx.eval([layer.state for layer in cache])
+                    position = end
+                # Recurrent state cannot be restored by trimming attention offsets.
+                previous.update(tokens=history, cache=copy.deepcopy(cache))
     prefill_time = time.monotonic() - start
-    for part in stream_generate(model, tokenizer, prompt=prompt[position:],
-                                prompt_cache=cache, prefill_step_size=options["num_batch"],
-                                max_tokens=min(request["limit"], available)):
+    parts = stream_generate(model, tokenizer, prompt=prompt[position:],
+                            prompt_cache=cache, prefill_step_size=options["num_batch"],
+                            max_tokens=min(request["limit"], available))
+    for part in schedule.stream(parts) if schedule else parts:
+        if schedule and part.generation_tokens % 8 == 1:
+            check_pressure()
         if part.text:
             output(text=part.text)
+    if retained is not None:
+        retain_history(previous, retained, cache)
     processed = len(prompt) - cached
     prefill = processed / (prefill_time + part.prompt_tokens / part.prompt_tps)
     output(stats=dict(tps=round(part.generation_tps, 2), tokens=part.generation_tokens,
                       prefill=round(prefill, 2), load=round(load, 3),
                       peak=mx.get_peak_memory(), truncated=part.finish_reason=="length",
-                      cached=cached, prompt_tokens=processed, backend="MLX"))
+                      cached=cached, prompt_tokens=processed, backend="MLX",
+                      metal=schedule.stats() if schedule else None))
+
+
+def check_pressure():
+    """Release this isolated worker if macOS signals a memory warning."""
+    import ctypes
+
+    level = ctypes.c_int()
+    size = ctypes.c_size_t(ctypes.sizeof(level))
+    status = ctypes.CDLL(None).sysctlbyname(
+        b"kern.memorystatus_vm_pressure_level", ctypes.byref(level), ctypes.byref(size), None, 0)
+    if status == 0 and level.value > 1:
+        output(error="Memory pressure rose. Unloaded Qwen3 8B. Close other apps or try a smaller model.")
+        raise SystemExit(1)
 
 
 def main():
@@ -154,18 +231,29 @@ def main():
     started = time.monotonic()
     import mlx.core as mx
     from mlx_lm import load, stream_generate
-    schedule = configure_metal(mx) if len(sys.argv) > 2 else None
+    qwen8 = path.parent.parent.name == "models--mlx-community--Qwen3-8B-4bit"
+    schedule = None
+    if qwen8:
+        check_pressure()
+        schedule = configure_metal(mx, Qwen8Schedule)
+    elif len(sys.argv) > 2:
+        schedule = configure_metal(mx)
     model, tokenizer = load(path, tokenizer_config={"trust_remote_code": False,
                                                     "local_files_only": True},
                             trust_remote_code=False)
     speculator = load_speculator(model, sys.argv[2]) if len(sys.argv) > 2 else None
     if speculator is not None:
         speculator.schedule = schedule
+    elif qwen8:
+        check_pressure()
+        install_qwen8(model, schedule, mx)
     delay = time.monotonic() - started
     previous = {}
     for line in sys.stdin:
         try:
-            generate(json.loads(line), model, tokenizer, mx, stream_generate, delay, previous, speculator)
+            if qwen8:
+                check_pressure()
+            generate(json.loads(line), model, tokenizer, mx, stream_generate, delay, previous, speculator, schedule)
         except Exception as error:
             previous.clear()
             output(error=str(error))
