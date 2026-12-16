@@ -1,0 +1,113 @@
+{
+  "model": "mlx-community/Qwen3.5-2B-MLX-4bit",
+  "revision": "93760be4f1f69842a46bc13dbdc0f19e291392a3",
+  "baseline": "6384c43",
+  "candidate": "5107b6a",
+  "order": [
+    "old/new",
+    "new/old",
+    "old/new",
+    "new/old"
+  ],
+  "note": "Prompt 0 was repeated separately after a concurrent test invalidated the first pair. This is an alternating comparison, not a sustained test.",
+  "runs": {
+    "old": [
+      {
+        "prompt": 0,
+        "sha256": "40c3e69c60a6177c040247134e56093526850fc405f7829c48422cfe68a5a2af",
+        "blocks": 249,
+        "tokens": 512,
+        "decode_s": 4.2263874580021366,
+        "wall_s": 4.283345333002217,
+        "stream_tps": 120.91
+      },
+      {
+        "prompt": 1,
+        "sha256": "5358b115750c1aea5a95414c999be32e4f2361832288fd65d8b1e261cded1ae0",
+        "blocks": 216,
+        "tokens": 512,
+        "decode_s": 3.9671161660007783,
+        "wall_s": 4.065544083001441,
+        "stream_tps": 128.81
+      },
+      {
+        "prompt": 2,
+        "sha256": "ad957e7a1004bdfdd67362a448587b84ff041c0d0080e5c972b586872c153e36",
+        "blocks": 250,
+        "tokens": 512,
+        "decode_s": 4.879921457999444,
+        "wall_s": 4.980549207997683,
+        "stream_tps": 104.71
+      },
+      {
+        "prompt": 3,
+        "sha256": "8c48588a26ec3832bbabe814c1a571eb9eadab17de869a9ee0aa740b56763f8d",
+        "blocks": 228,
+        "tokens": 512,
+        "decode_s": 4.373000332998345,
+        "wall_s": 4.475258792001114,
+        "stream_tps": 116.85
+      }
+    ],
+    "new": [
+      {
+        "prompt": 0,
+        "sha256": "40c3e69c60a6177c040247134e56093526850fc405f7829c48422cfe68a5a2af",
+        "blocks": 253,
+        "tokens": 512,
+        "decode_s": 4.109306082995317,
+        "wall_s": 4.167914792000374,
+        "stream_tps": 124.35
+      },
+      {
+        "prompt": 1,
+        "sha256": "5358b115750c1aea5a95414c999be32e4f2361832288fd65d8b1e261cded1ae0",
+        "blocks": 223,
+        "tokens": 512,
+        "decode_s": 3.888985457997478,
+        "wall_s": 3.991222500000731,
+        "stream_tps": 131.4
+      },
+      {
+        "prompt": 2,
+        "sha256": "ad957e7a1004bdfdd67362a448587b84ff041c0d0080e5c972b586872c153e36",
+        "blocks": 274,
+        "tokens": 512,
+        "decode_s": 4.841470457999094,
+        "wall_s": 4.950286500003131,
+        "stream_tps": 105.55
+      },
+      {
+        "prompt": 3,
+        "sha256": "8c48588a26ec3832bbabe814c1a571eb9eadab17de869a9ee0aa740b56763f8d",
+        "blocks": 230,
+        "tokens": 512,
+        "decode_s": 4.126535749994218,
+        "wall_s": 4.233216916996753,
+        "stream_tps": 123.83
+      }
+    ]
+  },
+  "summary": {
+    "old": {
+      "decode_tps": 117.16,
+      "wall_tps": 115.03,
+      "median_tps": 118.88,
+      "minimum_tps": 104.71,
+      "trials": 4,
+      "target_tps": 150,
+      "runs_at_target": 0,
+      "sustained": false
+    },
+    "new": {
+      "decode_tps": 120.47,
+      "wall_tps": 118.09,
+      "median_tps": 124.09,
+      "minimum_tps": 105.55,
+      "trials": 4,
+      "target_tps": 150,
+      "runs_at_target": 0,
+      "sustained": false
+    }
+  }
+}
