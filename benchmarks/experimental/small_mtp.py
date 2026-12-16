@@ -3,11 +3,21 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import time
 
 from sustain_mtp import PROMPTS, guarded_session, read_probe, traffic
 from quality_gate import verify_tokens, sustained_rates, block_budget
 from larpy.inventory import scan
+
+
+def thermal_state():
+    """Query macOS outside timed intervals, without requiring PyObjC in MLX."""
+    value = subprocess.check_output([
+        "/usr/bin/osascript", "-l", "JavaScript", "-e",
+        'ObjC.import("Foundation"); $.NSProcessInfo.processInfo.thermalState',
+    ], text=True, timeout=5)
+    return ("nominal", "fair", "serious", "critical")[int(value)]
 
 
 def main():
@@ -29,6 +39,9 @@ def main():
     if path is None:
         parser.error(f"Missing local MLX snapshot for {name}")
 
+    initial_thermal = thermal_state()
+    if initial_thermal in ("serious", "critical") or (args.sustained and initial_thermal != "nominal"):
+        parser.error(f"Mac thermal state is {initial_thermal}. Let it cool before benchmarking.")
     with guarded_session() as samples:
         import mlx.core as mx
         from mlx_lm import load, stream_generate
@@ -81,6 +94,7 @@ def main():
             outputs[index][mode], row = measure(PROMPTS[index], mode, args.tokens)
             rows[mode].append(dict(prompt=index, **row))
             print(index, mode, row["stream_tps"], flush=True)
+        final_thermal = thermal_state()
         checks = []
         for text, pair in zip(PROMPTS, outputs):
             if args.size == "4B":
@@ -101,6 +115,7 @@ def main():
                       reference_width=args.depth + 1 if checks else 1,
                       draft_vocab=spec.vocab, consecutive=args.sustained,
                       budget=budget, traffic=bandwidth, metal=schedule.stats(), runs=rows, verified=summary,
+                      initial_thermal=initial_thermal, final_thermal=final_thermal,
                       peak_mlx_bytes=mx.get_peak_memory(), initial_swap_MiB=samples[0]["swap_MiB"],
                       peak_swap_MiB=max(s["swap_MiB"] for s in samples),
                       peak_pressure=max(s["pressure"] for s in samples))
