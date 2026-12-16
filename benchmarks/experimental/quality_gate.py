@@ -28,7 +28,7 @@ def validate(reference, candidate, mode="mtp"):
     return [measured[key] for key in sorted(expected_keys)]
 
 
-def rates(rows):
+def _timings(rows):
     # After the first token, all remaining decode time counts, including stalls.
     tokens = sum(r["tokens"] - 1 for r in rows)
     seconds = sum(r["decode_s"] for r in rows)
@@ -36,8 +36,11 @@ def rates(rows):
                 wall_tps=round(sum(r["tokens"] for r in rows) / sum(r["wall_s"] for r in rows), 2),
                 median_tps=statistics.median(r["stream_tps"] for r in rows),
                 minimum_tps=min(r["stream_tps"] for r in rows),
-                runs_at_75=sum(r["stream_tps"] >= 75 for r in rows),
                 trials=len(rows))
+
+
+def rates(rows):
+    return dict(_timings(rows), runs_at_75=sum(r["stream_tps"] >= 75 for r in rows))
 
 
 def verify_tokens(tokens, choices):
@@ -58,3 +61,10 @@ def block_budget(rows, target=75):
                 ms_per_block=round(1000 * seconds / blocks, 2),
                 target_tps=target,
                 required_ms_per_block=round(1000 * tokens / blocks / target, 2))
+
+
+def sustained_rates(rows, target):
+    """Require every response to clear the target, using unrounded elapsed times."""
+    result = _timings(rows)
+    passed = sum(r["tokens"] - 1 >= target * r["decode_s"] for r in rows)
+    return dict(result, target_tps=target, runs_at_target=passed, sustained=passed == len(rows))

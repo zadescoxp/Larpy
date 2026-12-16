@@ -46,3 +46,14 @@ class QualityGateTest(unittest.TestCase):
             verify_tokens([10, 20], [10, 21])
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             verify_tokens([10, 20], [10])
+
+    def test_sustained_requires_each_unrounded_run(self):
+        from benchmarks.experimental.quality_gate import sustained_rates
+        rows = self.baseline["runs"]
+        rows[-1].update(stream_tps=40.0, decode_s=2.5001)
+        result = sustained_rates(rows, 40)
+        self.assertGreater(result["decode_tps"], 40)
+        self.assertFalse(result["sustained"])
+        self.assertEqual(result["runs_at_target"], 2)
+        rows[-1]["decode_s"] = 2.5
+        self.assertTrue(sustained_rates(rows, 40)["sustained"])
