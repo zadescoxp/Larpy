@@ -131,11 +131,61 @@ def small_attention(a, x, cache, project):
     return project(a.o_proj, out * mx.sigmoid(gate.reshape(out.shape)))
 
 
+_tiny_conv = mx.fast.metal_kernel(
+    name="larpy_tiny_conv_silu",
+    input_names=["prev", "current", "weight"],
+    output_names=["history", "activated"],
+    source="""
+    uint c = thread_position_in_grid.x;
+    T x[6];
+    for (int i = 0; i < 3; ++i) {
+        x[i] = prev[i*6144+c];
+        x[i+3] = current[i*6144+c];
+        history[i*6144+c] = x[i];
+        history[(i+3)*6144+c] = x[i+3];
+    }
+    for (int t = 0; t < 3; ++t) {
+        float acc = 0;
+        for (int j = 0; j < 4; ++j)
+            acc += float(x[t+j]) * float(weight[c*4+j]);
+        // Preserve the BF16 rounding boundaries of MLX Conv1d and SiLU.
+        T a = T(acc);
+        auto tail = 1 / (1 + metal::precise::exp(metal::abs(a)));
+        activated[t*6144+c] = a * T(a < 0 ? tail : 1-tail);
+    }
+    """,
+)
+
+
+def tiny_conv(prev, current, weight):
+    return _tiny_conv(
+        inputs=[prev, current, weight], template=[("T", current.dtype)],
+        grid=(6144, 1, 1), threadgroup=(128, 1, 1),
+        output_shapes=[(1, 6, 6144), current.shape], output_dtypes=[current.dtype]*2)
+
+
+@lru_cache(maxsize=1)
+def fused_conv_supported():
+    """Compare the local Metal implementation with the MLX primitives."""
+    try:
+        weight = mx.random.normal((6144, 4, 1), key=mx.random.key(99)).astype(mx.bfloat16)
+        x = mx.random.normal((1, 6, 6144), key=mx.random.key(17)).astype(mx.bfloat16)
+        history, y = tiny_conv(*mx.split(x, 2, axis=1), weight)
+        expected = nn.silu(mx.conv1d(x, weight, groups=6144))
+        return mx.array_equal(history, x).item() and mx.array_equal(y, expected).item()
+    except RuntimeError:
+        return False
+
+
 def recurrent(attn, x, cache, project=linear, carry=None):
     steps = x.shape[1]
-    conv = mx.concatenate([cache[0], project(attn.in_proj_qkv, x)], axis=1)
-    y = attn.conv1d(conv)
-    y = nn.silu(y)
+    qkv = project(attn.in_proj_qkv, x)
+    if (carry is not None and qkv.shape == (1, 3, 6144) and qkv.dtype == mx.bfloat16
+            and attn.conv1d.weight.shape == (6144, 4, 1) and fused_conv_supported()):
+        conv, y = tiny_conv(cache[0], qkv, attn.conv1d.weight)
+    else:
+        conv = mx.concatenate([cache[0], qkv], axis=1)
+        y = nn.silu(attn.conv1d(conv))
     q, k, v = mx.split(y, [2048, 4096], axis=-1)
     q, k = normalize_qk(q.reshape(1, steps, 16, 128), k.reshape(1, steps, 16, 128),
                         inv_scale=128**-0.5, eps=1e-6)
