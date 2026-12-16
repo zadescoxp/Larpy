@@ -4,6 +4,8 @@ MLX-LM supplies checkpoint conversion, tokenizer and prompt caches. Speculative
 blocks keep a state for each possible acceptance length. Only the 8 attention
 layers support a simple KV trim; the other 24 need their recurrent state back.
 """
+import time
+
 import mlx.core as mx
 import mlx.nn as nn
 from mlx_lm.models.gated_delta import compute_g, normalize_qk
@@ -96,7 +98,7 @@ class Decoder:
     def project(self, hidden):
         return self.embedding.as_linear(self.net.norm(hidden))
 
-    def forward(self, ids, verify=False):
+    def forward(self, ids, verify=False, stride=8):
         if self.width:
             raise RuntimeError("Commit the previous block before continuing")
         n = ids.shape[1]
@@ -119,7 +121,7 @@ class Decoder:
             norm = block.post_attention_layernorm(x)
             x = x + mlp.down_proj(swiglu(mlp.gate_proj(norm), mlp.up_proj(norm)))
             # Overlap Metal work with graph construction at full attention boundaries.
-            if verify and index % 8 == 3:
+            if verify and (index - 3) % stride == 0:
                 mx.async_eval(x)
         self.width = n if verify else 0
         return x
@@ -173,6 +175,7 @@ class Speculator:
         self.head = head
         self.depth = depth
         self.vocab = vocab
+        self.schedule = None
 
     def propose(self, hidden, ids, cache, depth):
         embedding = self.model.model.embed_tokens
@@ -220,9 +223,15 @@ class Speculator:
             if depth:
                 draft = self.propose(hidden, shifted, cache, depth)
                 inputs = mx.concatenate([inputs, draft], axis=1)
-            states = engine.forward(inputs, verify=True)
+            schedule = self.schedule
+            measure = schedule and not schedule.ready and depth == 2
+            if measure:
+                started = time.perf_counter()
+            states = engine.forward(inputs, verify=True, stride=schedule.stride if schedule else 8)
             winners = mx.argmax(engine.project(states), axis=-1)
             mx.eval(inputs, winners)
+            if measure:
+                schedule.observe(time.perf_counter() - started)
             proposed = inputs.tolist()[0][1:]
             verified = winners.tolist()[0]
             count = 1

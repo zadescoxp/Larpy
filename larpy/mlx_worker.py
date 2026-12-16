@@ -3,8 +3,57 @@ import contextlib
 import copy
 import json
 from pathlib import Path
+import statistics
 import sys
 import time
+
+
+class MetalSchedule:
+    """Calibrate on real full-width blocks in this worker, without extra generations."""
+
+    # Rotate order to distribute warm-up and thermal drift across candidates.
+    order = (8, 4, 16, 16, 4, 8, 4, 8, 16, 16, 8, 4)
+    window = 6
+
+    def __init__(self, info):
+        self.device = info.get("device_name", "Metal")
+        # Limit retained idle allocations, not live weights or the KV cache.
+        mib = 1024**2
+        ram = info.get("memory_size") or 16 * 1024 * mib
+        working = info.get("max_recommended_working_set_size") or ram
+        self.cache_mib = max(16, min(256, ram // (256*mib), working // (128*mib)))
+        self.stride = 8
+        self.samples = {k: [] for k in self.order}
+        self.count = 0
+        self.ready = False
+
+    def observe(self, seconds):
+        if self.ready:
+            return
+        # Discard the first block of each window to allow dispatch to settle.
+        if self.count % self.window:
+            self.samples[self.stride].append(seconds)
+        self.count += 1
+        index = self.count // self.window
+        if index < len(self.order):
+            self.stride = self.order[index]
+            return
+        times = {k: statistics.median(v) for k, v in self.samples.items()}
+        fastest = min(times, key=times.get)
+        self.stride = fastest if times[fastest] < .97 * times[8] else 8
+        self.ready = True
+
+    def stats(self):
+        return dict(device=self.device, cache_mib=self.cache_mib,
+                    stride=self.stride, calibrated=self.ready,
+                    median_ms={str(k): round(1000 * statistics.median(v), 3)
+                               for k, v in self.samples.items() if v})
+
+
+def configure_metal(mx):
+    schedule = MetalSchedule(mx.device_info())
+    mx.set_cache_limit(schedule.cache_mib * 1024**2)
+    return schedule
 
 
 def output(**fields):
@@ -40,7 +89,8 @@ def generate_mtp(engine, prompt, limit, batch, tokenizer, mx, load):
     end = time.monotonic()
     first = first or end
     rate = (count - 1) / (end - first) if count > 1 else 0
-    output(stats=dict(tps=round(rate, 2), tokens=count, load=round(load, 3),
+    metal = engine.schedule.stats() if getattr(engine, "schedule", None) else None
+    output(stats=dict(metal=metal, tps=round(rate, 2), tokens=count, load=round(load, 3),
                       prefill=round(len(prompt) / (first - start), 2),
                       peak=mx.get_peak_memory(), truncated=count == limit,
                       cached=0, prompt_tokens=len(prompt), backend="Larpy Metal MTP",
@@ -104,10 +154,13 @@ def main():
     started = time.monotonic()
     import mlx.core as mx
     from mlx_lm import load, stream_generate
+    schedule = configure_metal(mx) if len(sys.argv) > 2 else None
     model, tokenizer = load(path, tokenizer_config={"trust_remote_code": False,
                                                     "local_files_only": True},
                             trust_remote_code=False)
     speculator = load_speculator(model, sys.argv[2]) if len(sys.argv) > 2 else None
+    if speculator is not None:
+        speculator.schedule = schedule
     delay = time.monotonic() - started
     previous = {}
     for line in sys.stdin:
