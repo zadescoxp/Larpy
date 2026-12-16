@@ -28,9 +28,13 @@ def main():
     parser.add_argument("--tokens", type=int, default=512)
     parser.add_argument("--depth", type=int, choices=[1, 2, 3], default=2)
     parser.add_argument("--vocab", type=int)
+    parser.add_argument("--compact-head", action="store_true",
+                        help="Use the original all-4-bit prediction head for 0.8B")
     parser.add_argument("--sustained", action="store_true",
                         help="Run all Larpy prompts consecutively before stock replay")
     args = parser.parse_args()
+    if args.compact_head and args.size != "0.8B":
+        parser.error("--compact-head is only needed for 0.8B")
     if args.tokens < 16 or args.output.exists():
         parser.error("Use at least 16 tokens and a fresh output path")
     target = {"0.8B": 300, "2B": 150, "4B": 75}[args.size]
@@ -52,7 +56,8 @@ def main():
         probe = read_probe(mx)
         mx.reset_peak_memory()
         model, tokenizer = load(path, trust_remote_code=False, tokenizer_config={"local_files_only": True})
-        spec = Speculator(model, PredictionHead(model, args.head), args.depth, args.vocab)
+        head = PredictionHead(model, args.head, compact=args.compact_head)
+        spec = Speculator(model, head, args.depth, args.vocab)
         spec.schedule = schedule
 
         def measure(prompt, mode, limit):
@@ -113,6 +118,7 @@ def main():
         bandwidth = traffic(spec, rows["mtp"], probe, target)
         result = dict(model=name, revision=path.name, prompts=PROMPTS, depth=args.depth,
                       reference_width=args.depth + 1 if checks else 1,
+                      draft_precision="8-bit fusion and attention, 4-bit MLP" if head.mixed else "4-bit",
                       draft_vocab=spec.vocab, consecutive=args.sustained,
                       budget=budget, traffic=bandwidth, metal=schedule.stats(), runs=rows, verified=summary,
                       initial_thermal=initial_thermal, final_thermal=final_thermal,
