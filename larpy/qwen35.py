@@ -1,9 +1,10 @@
 """Single-sequence Apple Silicon decoder for the 4-bit MLX Qwen3.5 family.
 
 MLX-LM supplies checkpoint conversion, tokenizer and prompt caches. Speculative
-blocks keep a state for each possible acceptance length. Only the 8 attention
-layers support a simple KV trim; the other 24 need their recurrent state back.
+blocks keep a state for each possible acceptance length. Only full attention
+layers support a KV trim. Recurrent layers need their accepted state back.
 """
+from functools import lru_cache
 import time
 
 import mlx.core as mx
@@ -16,11 +17,12 @@ if __package__:
 # The isolated desktop worker supplies the same function from its bundled sibling.
 
 # Each SIMD group owns a row of the delta memory. The value heads
-# share 16 query/key heads. Store a checkpoint after each proposed token.
+# share 16 query/key heads. Compact mode stores only the first checkpoint
+# and the FP32 rank-one update coefficients for subsequent tokens.
 _delta = mx.fast.metal_kernel(
     name="larpy_delta_checkpoints",
-    input_names=["query", "key", "value", "forget", "beta", "initial"],
-    output_names=["readout", "history"],
+    input_names=["query", "key", "value", "forget", "beta", "initial", "prev_k", "prev_g", "prev_d"],
+    output_names=["readout", "history", "changes"],
     source="""
     uint row = thread_position_in_grid.y;
     uint lane = thread_position_in_grid.x;
@@ -29,6 +31,13 @@ _delta = mx.fast.metal_kernel(
     uint cell = row * 128 + col;
     uint shared = (head / (Heads / 16)) * 128 + col;
     float4 mem = float4(initial[cell], initial[cell+1], initial[cell+2], initial[cell+3]);
+    // Replay only accepted updates beyond the first saved state.
+    for (uint t=1; t<Accepted; ++t) {
+        uint j = t * 2048 + shared;
+        float4 k = float4(prev_k[j], prev_k[j+1], prev_k[j+2], prev_k[j+3]);
+        mem *= float(prev_g[t*Heads + head]);
+        mem += prev_d[t*Heads*128 + row] * k;
+    }
     for (uint t=0; t<Steps; t++) {
         uint j = t * 2048 + shared;
         uint i = t * Heads * 128 + row;
@@ -42,16 +51,17 @@ _delta = mx.fast.metal_kernel(
         float score = 0;
         for (int d=0; d<4; ++d) {
             score += mem[d] * q[d];
-            history[t*Heads*16384 + cell + d] = mem[d];
+            if (!Compact || t == 0) history[t*Heads*16384 + cell + d] = mem[d];
         }
         float sum = simd_sum(score);
+        if (Compact && lane == 0) changes[i] = change;
         if (lane == 0) readout[i] = T(sum);
     }
     """,
 )
 
 
-def delta_states(q, k, v, g, beta, state):
+def delta_states(q, k, v, g, beta, state, carry=None):
     steps = q.shape[1]
     heads = v.shape[2]
     if (q.shape != (1, steps, 16, 128) or k.shape != q.shape
@@ -60,11 +70,46 @@ def delta_states(q, k, v, g, beta, state):
             or beta.shape != g.shape or state.shape != (1, heads, 128, 128)
             or state.dtype != mx.float32 or not 1 <= steps <= 8):
         raise ValueError("Unsupported Qwen3.5 delta state or verification width")
-    return _delta(inputs=[q, k, v, g, beta, state],
-                  template=[("Steps", steps), ("Heads", heads), ("T", v.dtype)],
-                  grid=(32, heads*128, 1), threadgroup=(32, 4, 1),
-                  output_shapes=[v.shape, (steps, heads, 128, 128)],
-                  output_dtypes=[v.dtype, mx.float32])
+    compact = carry is not None
+    # Unused arguments alias existing buffers and are compiled out.
+    count, pk, pg, pd = carry or (0, k, g, state)
+    if carry and (not 1 <= count <= pk.shape[1] or pk.shape != (1, pk.shape[1], 16, 128)
+                  or pg.shape != (1, pk.shape[1], heads) or pd.shape != (*pg.shape, 128)
+                  or pd.dtype != mx.float32):
+        raise ValueError("Invalid compact delta checkpoint")
+    out, history, changes = _delta(
+        inputs=[q, k, v, g, beta, state, pk, pg, pd],
+        template=[("Steps", steps), ("Heads", heads), ("T", v.dtype),
+                  ("Compact", compact), ("Accepted", count)],
+        grid=(32, heads*128, 1), threadgroup=(32, 8 if compact else 4, 1),
+        output_shapes=[v.shape, (1 if compact else steps, heads, 128, 128),
+                       v.shape if compact else (1,)],
+        output_dtypes=[v.dtype, mx.float32, mx.float32])
+    return out, (history, k, g, changes) if compact else history
+
+
+@lru_cache(maxsize=1)
+def compact_supported():
+    """Check the local Metal compiler's update rounding once per worker."""
+    try:
+        key = mx.random.key(81)
+        q, k, v = mx.split(mx.random.normal((1, 9, 16, 128), key=key).astype(mx.bfloat16), 3, axis=1)
+        g = mx.random.uniform(shape=(1, 3, 16), key=key)
+        beta = g.astype(mx.bfloat16)
+        state = mx.random.normal((1, 16, 128, 128), key=key)
+        args = q, k, v, g, beta
+        ref, states = delta_states(*args, state)
+        out, (base, keys, gates, changes) = delta_states(*args, state, ())
+        if not mx.array_equal(ref, out).item():
+            return False
+        for count in (1, 2, 3):
+            y, (first, *_) = delta_states(*args, base, (count, keys, gates, changes))
+            expected, history = delta_states(*args, states[count-1:count])
+            if not (mx.array_equal(y, expected).item() and mx.array_equal(first, history[:1]).item()):
+                return False
+        return True
+    except RuntimeError:
+        return False
 
 
 def linear(layer, x):
@@ -86,7 +131,7 @@ def small_attention(a, x, cache, project):
     return project(a.o_proj, out * mx.sigmoid(gate.reshape(out.shape)))
 
 
-def recurrent(attn, x, cache, project=linear):
+def recurrent(attn, x, cache, project=linear, carry=None):
     steps = x.shape[1]
     conv = mx.concatenate([cache[0], project(attn.in_proj_qkv, x)], axis=1)
     y = attn.conv1d(conv)
@@ -96,7 +141,7 @@ def recurrent(attn, x, cache, project=linear):
                         inv_scale=128**-0.5, eps=1e-6)
     g = compute_g(attn.A_log, project(attn.in_proj_a, x), attn.dt_bias)
     beta = mx.sigmoid(project(attn.in_proj_b, x))
-    out, history = delta_states(q, k, v.reshape(1, steps, -1, 128), g, beta, cache[1])
+    out, history = delta_states(q, k, v.reshape(1, steps, -1, 128), g, beta, cache[1], carry)
     gated = attn.norm(out, project(attn.in_proj_z, x).reshape(out.shape))
     return project(attn.out_proj, gated.reshape(1, steps, -1)), (cache, conv, history)
 
@@ -104,7 +149,7 @@ def recurrent(attn, x, cache, project=linear):
 class Decoder:
     """One request at a time. Call commit after each verification block."""
 
-    def __init__(self, model):
+    def __init__(self, model, *, compact=False):
         args = model.language_model.args
         dims = (args.hidden_size, args.num_hidden_layers, args.full_attention_interval,
                 args.linear_num_key_heads, args.linear_num_value_heads, args.linear_conv_kernel_dim,
@@ -130,6 +175,7 @@ class Decoder:
                             or layer.weight.shape[0] % 8 or layer.weight.shape[1] % 64):
                         raise ValueError("Unsupported small Qwen3.5 quantization")
         self.cache = model.make_cache()
+        self.carry = {} if compact and args.hidden_size == 1024 and compact_supported() else None
         self.pending = []
         self.width = 0
 
@@ -142,6 +188,8 @@ class Decoder:
     def forward(self, ids, verify=False, stride=8):
         if self.width:
             raise RuntimeError("Commit the previous block before continuing")
+        if not verify and self.carry:
+            raise RuntimeError("Compact decoding requires verification after prefill")
         n = ids.shape[1]
         if verify and (not 1 <= n <= 8 or self.cache[0][0] is None):
             raise ValueError("Prefill first, then verify 1 to 8 tokens")
@@ -152,7 +200,8 @@ class Decoder:
             norm = block.input_layernorm(x)
             if block.is_linear:
                 if verify:
-                    residual, checkpoint = recurrent(block.linear_attn, norm, cache, project)
+                    carry = self.carry.get(id(cache), ()) if self.carry is not None else None
+                    residual, checkpoint = recurrent(block.linear_attn, norm, cache, project, carry)
                     self.pending.append(checkpoint)
                 else:
                     residual = block.linear_attn(norm, cache=cache)
@@ -175,7 +224,11 @@ class Decoder:
             raise ValueError("Invalid accepted prefix length")
         for cache, conv, history in self.pending:
             cache[0] = mx.contiguous(conv[:, count:count+3])
-            cache[1] = history[count-1:count]
+            if self.carry is not None:
+                cache[1], k, g, changes = history
+                self.carry[id(cache)] = (count, k, g, changes) if count > 1 else ()
+            else:
+                cache[1] = history[count-1:count]
         for cache in self.cache[3::4]:
             cache.trim(self.width - count)
         self.pending.clear()
@@ -264,7 +317,8 @@ class Speculator:
         if not prompt or limit < 1 or batch < 1:
             raise ValueError("Expected a prompt and positive token limits")
         self.accepted = self.proposed = self.blocks = 0
-        engine = Decoder(self.model)
+        # Only this loop guarantees all forwards after prefill are verified.
+        engine = Decoder(self.model, compact=self.depth == 2)
         cache = KVCache()
         ids = mx.array([prompt], dtype=mx.uint32)
         # Mirror MLX-LM's final single-token prefill. Fill the draft KV
