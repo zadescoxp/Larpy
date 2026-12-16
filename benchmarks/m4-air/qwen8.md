@@ -26,3 +26,21 @@ With the snapshot installed, choose a new output path. The paired test stops on 
 .venv/bin/python scripts/test_qwen8.py
 LARPY_TEST_QWEN8=1 .venv/bin/python scripts/test-native.py
 ```
+
+## Speculative decoding with Qwen3 0.6B
+
+The [paired speculative run](qwen8-speculative.json) rotates stock, two-draft and three-draft generation on the same warm 8B target. The draft stays resident throughout the comparison. Each mode generates four 256-token answers with thinking disabled. Decode time starts after the first token and includes subsequent stalls. The last column counts generated tokens proposed by the draft and accepted by the target, out of 1,024 output tokens.
+
+| Mode | Decode tokens/s | Including prefill | Slowest prompt | Accepted |
+| --- | ---: | ---: | ---: | ---: |
+| Stock | 20.86 | 20.19 | 20.61 | 0 |
+| Two drafts | 29.31 | 27.77 | 26.07 | 528 |
+| Three drafts | 24.57 | 23.46 | 21.66 | 588 |
+
+**Two drafts won** by 40.5% in decode throughput and 37.5% including prefill. Three drafts accepted more tokens but cost more time per block. Peak MLX allocation was 4.86 GiB and sampled swap stayed at zero. The selected mode ranged from 26.07 to 34.37 tokens/s. These are alternating warm trials on a single fanless Mac. They do not establish long-session thermal performance.
+
+Initial experiments with ordinary batched verification changed token choices, including a divergence at token 109 on the weather prompt. The shipped verifier adapts the projection kernel from Larpy commit `cd8df4f` to Qwen3 and computes each attention query over its own prefix. Both tested depths matched all 1,024 fresh stock token IDs and all four archived stock hashes. That evidence is limited to the measured prompts, software and hardware. The 8B checkpoint remains 4-bit.
+
+The live worker reused 645 prompt tokens. The cached and fresh follow-up had identical text, with first text at 0.965 and 5.614 seconds respectively. The draft adds prefill and loading work, which can outweigh faster decoding for short answers. The first native desktop smoke test stopped on a macOS memory warning. A retry after recovery passed with the guard active. Choose Low memory to release the draft and use only the target.
+
+See the [local calibration instructions](../../README.md#optional-speculative-decoding-for-qwen3-8b). The profile is tied to the local environment and is excluded from the repository.

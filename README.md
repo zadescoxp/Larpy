@@ -117,3 +117,21 @@ The 8B worker times standard MLX dispatch and intermediate submissions every 6 o
 For prompts of at least 96 tokens, the worker retains matching history by trimming attention cache offsets after generation. Editing the prefix invalidates reuse. The separate context profiles still control maximum sequence length and prefill batch size.
 
 [Read the M4 Air comparison and reproduce the token checks](benchmarks/m4-air/qwen8.md).
+
+### Optional speculative decoding for Qwen3 8B
+
+A local [Qwen3 0.6B draft](https://huggingface.co/mlx-community/Qwen3-0.6B-4bit/tree/73e3e38d981303bc594367cd910ea6eb48349da8) proposes tokens. The 8B target checks every proposal using a Metal kernel that shares quantized weights across positions and preserves the single-vector reduction order. MLX-LM handles greedy acceptance and cache rollback. The draft needs approximately 335 MB of weights plus its own attention cache.
+
+Install both pinned snapshots in the same Hugging Face cache. Close any active model sessions before calibrating. Run these commands from the checkout on Apple silicon. Choose a new report path each time.
+
+```sh
+.mlx-env/bin/python -c 'from huggingface_hub import snapshot_download; snapshot_download("mlx-community/Qwen3-0.6B-4bit", revision="73e3e38d981303bc594367cd910ea6eb48349da8", allow_patterns=["*.json", "merges.txt", "model.safetensors"])'
+.mlx-env/bin/python benchmarks/experimental/speculate8.py --output qwen8-local.json --apply
+.venv/bin/python scripts/test_qwen8.py --speculative
+```
+
+Calibration rotates stock MLX and draft depths 2 and 3 over four 256-token prompts. Any token mismatch aborts the comparison. Only a gain above 5% including prompt time qualifies for activation. Omit `--apply` to measure without updating settings. Run the last command only when a draft depth wins.
+
+Restart the worker or reopen Larpy after calibration. Balanced and Long context can use the selected draft. Auto follows its chosen profile. Select Low memory for target-only generation. Expand desktop reply metrics or check CLI output for depth and accepted token counts. Removing `~/Library/Application Support/Larpy/qwen8-draft.json` disables speculation on the next worker start.
+
+Calibration is specific to the GPU, RAM, OS release, MLX versions, model revisions and verifier source. The worker falls back to regular MLX without a matching profile or draft. Conservative eligibility checks require at least 12 GiB of RAM and a 7 GiB recommended Metal working set. The memory pressure guard can still stop generation. Recheck performance after changing hardware or software.
