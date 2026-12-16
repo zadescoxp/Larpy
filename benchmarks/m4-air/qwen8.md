@@ -49,7 +49,9 @@ See the [local calibration instructions](../../README.md#optional-speculative-de
 
 The new gate requires **each of four consecutive 512-token replies** to generate at least 40 tokens/s after its first token. It counts stalls and uses unrounded times. The test replays the entire workload with stock MLX after timing. A token mismatch or early stop prevents a verified report. A successful run covers this workload, without establishing long-term thermal stability.
 
-The previous 256-token calibration reached 29.31 tokens/s with two drafts. Reaching 40 at the same acceptance would require cutting elapsed decode time by 26.7%. The new full-model runs stopped on macOS memory pressure during loading, including the attempt with on-demand input embeddings. Sampled swap stayed at zero. There is **no new sustained result**. The current worker and its existing local calibration are unchanged.
+The initial attempts stopped on memory pressure while loading. Once more memory became available, the [calibrated two-draft decoder](qwen8-sustained.json) completed four consecutive 512-token responses in about 60 seconds, including prefill. It generated **35.12 tokens/s** across 2,044 post-first tokens and **34.28 tokens/s** including prompt time. All 2,048 generated tokens matched a fresh stock MLX replay. The four decode rates were 34.49, 37.77, 33.68 and 34.80 tokens/s. Peak MLX allocation was 4.86 GiB and sampled swap stayed at zero.
+
+The run required 975 verification blocks. At the same acceptance rate, averaging 40 tokens/s would require reducing mean time per block from 59.69 to 52.41 ms, roughly 12.2%. The slowest prompt would need a larger reduction to clear the per-response threshold. This session used the existing calibration. Differences from the previous 256-token trials cannot be attributed to a code change.
 
 ### Projection experiments
 
