@@ -1,0 +1,128 @@
+{
+  "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+  "revision": "32f3e8ecf65426fc3306969496342d504bfa13f3",
+  "prompts": [
+    "Write a 1500-word beginner's guide to reading a weather map, including worked examples.",
+    "Write a complete Python implementation of an LRU cache with time-based expiry, then a comprehensive unittest suite with at least ten cases and detailed explanations.",
+    "Prepare a detailed ten-day itinerary for visiting a fictional city. Give a morning, afternoon and evening plan for each day and explain all your choices.",
+    "Write a Python CSV streaming parser from scratch. Include detailed comments, edge cases, tests and a walkthrough of the algorithm."
+  ],
+  "depth": 2,
+  "draft_vocab": 65536,
+  "metal": {
+    "device": "Apple M4",
+    "cache_mib": 64,
+    "stride": 8,
+    "calibrated": true,
+    "median_ms": {
+      "8": 34.543,
+      "4": 34.695,
+      "16": 34.851
+    }
+  },
+  "runs": {
+    "stock": [
+      {
+        "prompt": 0,
+        "tokens": 512,
+        "decode_s": 13.515091959001438,
+        "wall_s": 13.66050283399818,
+        "stream_tps": 37.81,
+        "sha256": "4192444d443cfa7b52e4e4293b0e54ce0db3b29942dc1c3a23f4d5746d33e400"
+      },
+      {
+        "prompt": 1,
+        "tokens": 512,
+        "decode_s": 13.711506707993976,
+        "wall_s": 13.931221665996418,
+        "stream_tps": 37.27,
+        "sha256": "ae6e4943718d3dff86fa5fcbd12a0d1f25015d375699925f655da65dda4414f1"
+      },
+      {
+        "prompt": 2,
+        "tokens": 512,
+        "decode_s": 13.654289999998582,
+        "wall_s": 13.884016625001095,
+        "stream_tps": 37.42,
+        "sha256": "8c53ca2e94060d688edea8e31734819c7da9b7580e1c8cd3f334325b89bd7767"
+      },
+      {
+        "prompt": 3,
+        "tokens": 512,
+        "decode_s": 14.810782374996052,
+        "wall_s": 15.08664024999598,
+        "stream_tps": 34.5,
+        "sha256": "3bef55696cb7215c32a981771ae6322c16f5378f9a9ab06cda255f50676e6aad"
+      }
+    ],
+    "mtp": [
+      {
+        "prompt": 0,
+        "tokens": 512,
+        "decode_s": 8.608459834002133,
+        "wall_s": 8.73867700000119,
+        "stream_tps": 59.36,
+        "sha256": "cf1ee3721d972682b03f6daa20b80d4d5d39e178ae95a81496c6ce9dbd2223c6",
+        "blocks": 238,
+        "proposed": 475,
+        "accepted": 273
+      },
+      {
+        "prompt": 1,
+        "tokens": 512,
+        "decode_s": 8.792817250003282,
+        "wall_s": 9.00857020800322,
+        "stream_tps": 58.12,
+        "sha256": "d94bf18d5599f7fd6e67d9733d73d1eb6d5f343da9c2ac146455f25c762d6ba1",
+        "blocks": 237,
+        "proposed": 472,
+        "accepted": 274
+      },
+      {
+        "prompt": 2,
+        "tokens": 512,
+        "decode_s": 11.156557959002384,
+        "wall_s": 11.402391374998842,
+        "stream_tps": 45.8,
+        "sha256": "dc21ab1652167fa38cba849b710b0275cc0b7d71abb89befc7a04a559c587792",
+        "blocks": 252,
+        "proposed": 504,
+        "accepted": 259
+      },
+      {
+        "prompt": 3,
+        "tokens": 512,
+        "decode_s": 11.387921916997584,
+        "wall_s": 11.665574457998446,
+        "stream_tps": 44.87,
+        "sha256": "b834d6bb0c0596e555e31fa7017659476c1b8774200e81a97caa70514840c91f",
+        "blocks": 239,
+        "proposed": 477,
+        "accepted": 272
+      }
+    ]
+  },
+  "verified": {
+    "stock": {
+      "decode_tps": 36.7,
+      "wall_tps": 36.21,
+      "median_tps": 37.345,
+      "minimum_tps": 34.5,
+      "trials": 4,
+      "runs_at_75": 0
+    },
+    "mtp": {
+      "decode_tps": 51.17,
+      "wall_tps": 50.18,
+      "median_tps": 51.959999999999994,
+      "minimum_tps": 44.87,
+      "trials": 4,
+      "runs_at_75": 0
+    }
+  },
+  "peak_mlx_bytes": 2793910156,
+  "initial_swap_MiB": 0.0,
+  "peak_swap_MiB": 0.0,
+  "peak_pressure": 1,
+  "reference_width": 3
+}

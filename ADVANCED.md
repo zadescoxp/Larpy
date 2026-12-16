@@ -76,6 +76,8 @@ Run `scripts/build-mac.sh` to build the local app. The ad hoc signature is for l
 
 ## Experimental Qwen3.5 Metal decoder
 
+[M4 Air results and reproduction instructions for all three sizes](benchmarks/m4-air/small.md)
+
 ### 0.8B and 2B
 
 With the MLX extra installed, run these commands from the checkout. Set `size=2B` for the larger checkpoint. Skip the first Python command if the model is cached.
