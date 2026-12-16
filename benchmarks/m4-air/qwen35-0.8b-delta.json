@@ -1,0 +1,149 @@
+{
+  "model": "mlx-community/Qwen3.5-0.8B-MLX-4bit",
+  "revision": "5d894f8cc4ef3e6c88537bf3746ed262f549da6a",
+  "prompts": [
+    "Write a 1500-word beginner's guide to reading a weather map, including worked examples.",
+    "Write a complete Python implementation of an LRU cache with time-based expiry, then a comprehensive unittest suite with at least ten cases and detailed explanations.",
+    "Prepare a detailed ten-day itinerary for visiting a fictional city. Give a morning, afternoon and evening plan for each day and explain all your choices.",
+    "Write a Python CSV streaming parser from scratch. Include detailed comments, edge cases, tests and a walkthrough of the algorithm."
+  ],
+  "depth": 2,
+  "reference_width": 1,
+  "draft_precision": "8-bit fusion and attention, 4-bit MLP",
+  "draft_vocab": 32768,
+  "consecutive": true,
+  "budget": {
+    "tokens_per_block": 2.168,
+    "ms_per_block": 7.85,
+    "target_tps": 300,
+    "required_ms_per_block": 7.23
+  },
+  "traffic": {
+    "read_probe_GBs": 96.45,
+    "target_bytes": 423938240,
+    "draft_bytes": 35105792,
+    "estimated_GBs": 62.94,
+    "estimated_GBs_at_300": 68.36
+  },
+  "metal": {
+    "device": "Apple M4",
+    "cache_mib": 64,
+    "stride": 4,
+    "calibrated": true,
+    "median_ms": {
+      "8": 7.585,
+      "4": 7.218,
+      "16": 7.316
+    }
+  },
+  "runs": {
+    "stock": [
+      {
+        "prompt": 0,
+        "tokens": 512,
+        "decode_s": 2.924796083003457,
+        "wall_s": 2.9533748750036466,
+        "stream_tps": 174.71,
+        "sha256": "fa8b5df41ee3f7c0490d32e1779dd66483bbf5f5dede7c75ea01d7005a152349"
+      },
+      {
+        "prompt": 1,
+        "tokens": 512,
+        "decode_s": 3.0401373749991762,
+        "wall_s": 3.078268208002555,
+        "stream_tps": 168.08,
+        "sha256": "9c9ec6d537fa209e781ac2f2ccc711b564753bfbf9839a6afdad09027ede8a08"
+      },
+      {
+        "prompt": 2,
+        "tokens": 512,
+        "decode_s": 3.019399249998969,
+        "wall_s": 3.0640282919994206,
+        "stream_tps": 169.24,
+        "sha256": "7b279fb755d74bca267413309960612153ac17f1dfa5d19910cb16c6374a7d55"
+      },
+      {
+        "prompt": 3,
+        "tokens": 512,
+        "decode_s": 2.957878916997288,
+        "wall_s": 2.995733666997694,
+        "stream_tps": 172.76,
+        "sha256": "a713d991ab4701a9de96cca16fa0dcf29e7f932b9e40d043bacc44207bdfc694"
+      }
+    ],
+    "mtp": [
+      {
+        "prompt": 0,
+        "tokens": 512,
+        "decode_s": 1.8569654170059948,
+        "wall_s": 1.8842375000022002,
+        "stream_tps": 275.18,
+        "sha256": "fa8b5df41ee3f7c0490d32e1779dd66483bbf5f5dede7c75ea01d7005a152349",
+        "blocks": 238,
+        "proposed": 474,
+        "accepted": 273
+      },
+      {
+        "prompt": 1,
+        "tokens": 512,
+        "decode_s": 1.7231725420060684,
+        "wall_s": 1.7601931669996702,
+        "stream_tps": 296.55,
+        "sha256": "9c9ec6d537fa209e781ac2f2ccc711b564753bfbf9839a6afdad09027ede8a08",
+        "blocks": 214,
+        "proposed": 427,
+        "accepted": 297
+      },
+      {
+        "prompt": 2,
+        "tokens": 512,
+        "decode_s": 1.9848822089988971,
+        "wall_s": 2.022141292000015,
+        "stream_tps": 257.45,
+        "sha256": "7b279fb755d74bca267413309960612153ac17f1dfa5d19910cb16c6374a7d55",
+        "blocks": 252,
+        "proposed": 501,
+        "accepted": 259
+      },
+      {
+        "prompt": 3,
+        "tokens": 512,
+        "decode_s": 1.834560249997594,
+        "wall_s": 1.8717013749992475,
+        "stream_tps": 278.54,
+        "sha256": "a713d991ab4701a9de96cca16fa0dcf29e7f932b9e40d043bacc44207bdfc694",
+        "blocks": 239,
+        "proposed": 477,
+        "accepted": 272
+      }
+    ]
+  },
+  "verified": {
+    "stock": {
+      "decode_tps": 171.16,
+      "wall_tps": 169.38,
+      "median_tps": 171.0,
+      "minimum_tps": 168.08,
+      "trials": 4,
+      "target_tps": 300,
+      "runs_at_target": 0,
+      "sustained": false
+    },
+    "mtp": {
+      "decode_tps": 276.23,
+      "wall_tps": 271.68,
+      "median_tps": 276.86,
+      "minimum_tps": 257.45,
+      "trials": 4,
+      "target_tps": 300,
+      "runs_at_target": 0,
+      "sustained": false
+    }
+  },
+  "initial_thermal": "nominal",
+  "final_thermal": "nominal",
+  "peak_mlx_bytes": 632444202,
+  "initial_swap_MiB": 0.0,
+  "peak_swap_MiB": 0.0,
+  "peak_pressure": 1
+}
