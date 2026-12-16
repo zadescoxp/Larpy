@@ -5,8 +5,8 @@ import json
 from pathlib import Path
 import time
 
-from sustain_mtp import PROMPTS, guarded_session
-from quality_gate import verify_tokens, rates
+from sustain_mtp import PROMPTS, guarded_session, read_probe, traffic
+from quality_gate import verify_tokens, sustained_rates, block_budget
 from larpy.inventory import scan
 
 
@@ -17,10 +17,13 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--tokens", type=int, default=512)
     parser.add_argument("--depth", type=int, choices=[1, 2, 3], default=2)
-    parser.add_argument("--vocab", type=int, default=65536)
+    parser.add_argument("--vocab", type=int)
+    parser.add_argument("--sustained", action="store_true",
+                        help="Run all Larpy prompts consecutively before stock replay")
     args = parser.parse_args()
     if args.tokens < 16 or args.output.exists():
         parser.error("Use at least 16 tokens and a fresh output path")
+    target = {"0.8B": 300, "2B": 150, "4B": 75}[args.size]
     name = f"mlx-community/Qwen3.5-{args.size}-MLX-4bit"
     path = next((Path(m.path) for m in scan() if m.chat and m.name == name), None)
     if path is None:
@@ -33,6 +36,8 @@ def main():
         from larpy.qwen35 import PredictionHead, Speculator
 
         schedule = configure_metal(mx)
+        probe = read_probe(mx)
+        mx.reset_peak_memory()
         model, tokenizer = load(path, trust_remote_code=False, tokenizer_config={"local_files_only": True})
         spec = Speculator(model, PredictionHead(model, args.head), args.depth, args.vocab)
         spec.schedule = schedule
@@ -66,18 +71,22 @@ def main():
         warm_stock = measure(warm, "stock", 32)[0]
         if args.size != "4B":
             verify_tokens(warm_tokens, warm_stock)
-        checks = []
         rows = {"stock": [], "mtp": []}
-        for index, text in enumerate(PROMPTS):
-            outputs = {}
-            for mode in list(rows)[::(-1)**index]:
-                outputs[mode], row = measure(text, mode, args.tokens)
-                rows[mode].append(dict(prompt=index, **row))
-                print(index, mode, row["stream_tps"], flush=True)
+        outputs = [{} for _ in PROMPTS]
+        if args.sustained:
+            order = [(i, mode) for mode in ("mtp", "stock") for i in range(len(PROMPTS))]
+        else:
+            order = [(i, mode) for i in range(len(PROMPTS)) for mode in list(rows)[::(-1)**i]]
+        for index, mode in order:
+            outputs[index][mode], row = measure(PROMPTS[index], mode, args.tokens)
+            rows[mode].append(dict(prompt=index, **row))
+            print(index, mode, row["stream_tps"], flush=True)
+        checks = []
+        for text, pair in zip(PROMPTS, outputs):
             if args.size == "4B":
-                checks.append((text, outputs["mtp"]))
+                checks.append((text, pair["mtp"]))
             else:
-                verify_tokens(outputs["mtp"], outputs["stock"])
+                verify_tokens(pair["mtp"], pair["stock"])
         # The historical 4B decoder uses batched MLX arithmetic.
         if checks:
             from scripts.test_qwen35 import reference
@@ -85,10 +94,13 @@ def main():
                 ids = tokenizer.apply_chat_template([dict(role="user", content=text)], tokenize=True,
                                                      enable_thinking=False, add_generation_prompt=True)
                 verify_tokens(tokens, reference(model, ids, tokens, args.depth+1))
-        summary = {k: rates(v) for k, v in rows.items()}
+        summary = {k: sustained_rates(v, target) for k, v in rows.items()}
+        budget = block_budget(rows["mtp"], target)
+        bandwidth = traffic(spec, rows["mtp"], probe, target)
         result = dict(model=name, revision=path.name, prompts=PROMPTS, depth=args.depth,
                       reference_width=args.depth + 1 if checks else 1,
-                      draft_vocab=args.vocab, metal=schedule.stats(), runs=rows, verified=summary,
+                      draft_vocab=spec.vocab, consecutive=args.sustained,
+                      budget=budget, traffic=bandwidth, metal=schedule.stats(), runs=rows, verified=summary,
                       peak_mlx_bytes=mx.get_peak_memory(), initial_swap_MiB=samples[0]["swap_MiB"],
                       peak_swap_MiB=max(s["swap_MiB"] for s in samples),
                       peak_pressure=max(s["pressure"] for s in samples))
