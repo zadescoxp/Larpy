@@ -40,7 +40,7 @@ def read_probe(mx):
     return round(statistics.median(samples), 2)
 
 
-def traffic(decoder, rows, read_gbps):
+def traffic(decoder, rows, read_gbps, target_tps=75):
     """Estimate one parameter pass per target block and per draft step."""
     from mlx.utils import tree_flatten
 
@@ -55,7 +55,7 @@ def traffic(decoder, rows, read_gbps):
     tokens = sum(r["tokens"] - 1 for r in rows)
     return dict(read_probe_GBs=read_gbps, target_bytes=target, draft_bytes=draft,
                 estimated_GBs=round(total / seconds / 1e9, 2),
-                estimated_GBs_at_75=round(total * 75 / tokens / 1e9, 2))
+                **{f"estimated_GBs_at_{target_tps}": round(total * target_tps / tokens / 1e9, 2)})
 
 
 @contextmanager
