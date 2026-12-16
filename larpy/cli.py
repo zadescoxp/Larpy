@@ -74,7 +74,10 @@ def main():
                 print(f"Larpy Metal · accepted {stats['accepted']}/{stats['proposed']} drafts", file=sys.stderr)
             if metal := stats.get("metal"):
                 schedule = "tuning Metal schedule"
-                if metal["calibrated"]:
+                if metal.get("draft_depth"):
+                    schedule = (f"Qwen3 0.6B draft · depth {metal['draft_depth']} · "
+                                f"{metal['draft_accepted']} tokens accepted")
+                elif metal["calibrated"]:
                     schedule = (f"dispatch every {metal['stride']} layers"
                                 if metal["stride"] else "stock MLX dispatch")
                 print(f"{metal['device']} · {metal['cache_mib']} MiB idle cache limit · {schedule}",

@@ -84,3 +84,31 @@ class MetalTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 check_pressure()
             self.assertIn("Memory pressure", output.call_args.kwargs["error"])
+
+    def test_draft_worker_falls_back_and_releases_on_low_memory(self):
+        from larpy.mlx_worker import DraftSession
+        from unittest.mock import patch, Mock
+        from pathlib import Path
+        with patch.object(Path, "is_file", return_value=True), \
+                patch("larpy.mlx_worker.worker_module") as module, \
+                patch("larpy.mlx_worker.check_pressure"):
+            impl = module.return_value
+            impl.calibrated_depth.return_value = 2
+            session = DraftSession(Path("target"), Mock(), Mock())
+            normal = {"num_batch": 512}
+            self.assertIs(session.select(normal), impl.load_draft.return_value)
+            self.assertIs(session.select(normal), impl.load_draft.return_value)
+            impl.load_draft.assert_called_once()
+            self.assertIsNone(session.select({"num_batch": 128}))
+            self.assertIsNone(session.draft)
+            impl.load_draft.side_effect = ValueError("missing draft")
+            self.assertIsNone(session.select(normal))
+            self.assertEqual(session.depth, 0)
+
+    def test_uncalibrated_worker_uses_stock(self):
+        from larpy.mlx_worker import DraftSession
+        from pathlib import Path
+        from unittest.mock import patch
+        with patch.object(Path, "is_file", return_value=False):
+            session = DraftSession(Path("target"), None, None)
+            self.assertIsNone(session.select({"num_batch": 512}))

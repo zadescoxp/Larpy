@@ -246,7 +246,9 @@ function Message({ item, streaming, metrics, retry }) {
                   {s.metal && (
                     <>
                       {" "}· {s.metal.device} · {s.metal.cache_mib} MiB idle cache limit ·{" "}
-                      {!s.metal.calibrated
+                      {s.metal.draft_depth
+                        ? `Qwen3 0.6B draft · depth ${s.metal.draft_depth} · ${s.metal.draft_accepted} tokens accepted`
+                        : !s.metal.calibrated
                         ? "tuning Metal schedule"
                         : s.metal.stride
                           ? `dispatch every ${s.metal.stride} layers`

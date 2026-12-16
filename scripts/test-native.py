@@ -50,6 +50,9 @@ with tempfile.TemporaryDirectory() as directory:
                 assert stats['backend'] == ("Larpy Metal MTP" if mtp else "MLX")
                 if qwen8:
                     assert stats["metal"]["cache_mib"] > 0
+                    if os.getenv("LARPY_TEST_DRAFT"):
+                        assert stats["metal"]["draft_depth"] in (2, 3)
+                        assert win.evaluate_js("document.querySelector('details small').textContent.includes('Qwen3 0.6B draft')")
                     assert win.evaluate_js("document.querySelector('details small').textContent.includes('idle cache limit')")
                 if mtp:
                     assert stats["proposed"] > 0

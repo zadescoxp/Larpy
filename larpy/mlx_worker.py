@@ -83,6 +83,14 @@ def install_qwen8(model, schedule, mx):
             self.block = block
             self.index = index
 
+        @property
+        def self_attn(self):
+            return self.block.self_attn
+
+        @property
+        def mlp(self):
+            return self.block.mlp
+
         def __call__(self, x, *args, **kwargs):
             result = self.block(x, *args, **kwargs)
             if schedule.dispatch(self.index, result.shape[1]):
@@ -104,12 +112,17 @@ def output(**fields):
     print(json.dumps(fields), file=sys.__stdout__, flush=True)
 
 
-def load_speculator(model, path):
+def worker_module(name):
     # The worker runs with -I. Import only our sibling file, never model code.
     import importlib.util
-    spec = importlib.util.spec_from_file_location("qwen35", Path(__file__).with_name("qwen35.py"))
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(name + ".py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def load_speculator(model, path):
+    module = worker_module("qwen35")
     module.Decoder(model)  # Check the target before loading the draft layer.
     return module.Speculator(model, module.PredictionHead(model, path))
 
@@ -141,6 +154,36 @@ def generate_mtp(engine, prompt, limit, batch, tokenizer, mx, load):
                       accepted=engine.accepted, proposed=engine.proposed, blocks=engine.blocks))
 
 
+class DraftSession:
+    """Use only a verified calibration for the current Mac and local snapshots."""
+
+    def __init__(self, path, model, load):
+        self.path, self.model, self.load = path, model, load
+        self.draft = None
+        self.depth = 0
+        self.module = None
+        if (Path.home() / "Library/Application Support/Larpy/qwen8-draft.json").is_file():
+            try:
+                self.module = worker_module("qwen8")
+                self.depth = self.module.calibrated_depth(path)
+            except (ImportError, OSError, RuntimeError, ValueError):
+                self.depth = 0
+
+    def select(self, options):
+        if not self.depth or options["num_batch"] <= 128:
+            self.draft = None
+            return None
+        if self.draft is None:
+            check_pressure()
+            try:
+                self.draft = self.module.load_draft(self.model, self.path, self.load)
+            except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError):
+                self.depth = 0
+                return None
+            check_pressure()
+        return self.draft
+
+
 def retain_history(previous, history, cache):
     """Qwen3 has only trimmable KV layers. Drop decode offsets after streaming."""
     if not cache or not all(c.is_trimmable() and c.offset >= len(history) for c in cache):
@@ -150,7 +193,7 @@ def retain_history(previous, history, cache):
     previous.update(tokens=history, cache=cache)
 
 
-def generate(request, model, tokenizer, mx, stream_generate, load, previous, speculator=None, schedule=None):
+def generate(request, model, tokenizer, mx, stream_generate, load, previous, speculator=None, schedule=None, session=None):
     from mlx_lm.models.cache import make_prompt_cache
     messages = request["messages"]
     options = request["options"]
@@ -165,11 +208,16 @@ def generate(request, model, tokenizer, mx, stream_generate, load, previous, spe
                             options["num_batch"], tokenizer, mx, load)
     # The assistant generation suffix can change on the next turn (e.g. Qwen
     # drops the thinking delimiter). Save the stable history before that suffix.
+    draft = session.select(options) if session else None
+    if previous.get("speculative", False) != (draft is not None):
+        previous.clear()
     prefix = previous.get("tokens", [])
     cache = previous.get("cache")
     previous.clear()
     if not request["reuse"] or not prefix or prompt[:len(prefix)] != prefix:
         cache = make_prompt_cache(model)
+        if draft is not None:
+            cache.extend(make_prompt_cache(draft))
         prefix = []
     cached = position = len(prefix)
     start = time.monotonic()
@@ -192,23 +240,37 @@ def generate(request, model, tokenizer, mx, stream_generate, load, previous, spe
                 # Recurrent state cannot be restored by trimming attention offsets.
                 previous.update(tokens=history, cache=copy.deepcopy(cache))
     prefill_time = time.monotonic() - start
-    parts = stream_generate(model, tokenizer, prompt=prompt[position:],
+    accepted = 0
+    target, extra = model, {}
+    if draft is not None:
+        target = session.module.Verifier(model, len(prompt)-1)
+        extra = dict(draft_model=draft, num_draft_tokens=session.depth)
+    parts = stream_generate(target, tokenizer, prompt=prompt[position:],
                             prompt_cache=cache, prefill_step_size=options["num_batch"],
-                            max_tokens=min(request["limit"], available))
-    for part in schedule.stream(parts) if schedule else parts:
+                            max_tokens=min(request["limit"], available), **extra)
+    if schedule and draft is None:
+        parts = schedule.stream(parts)
+    for part in parts:
+        if draft is not None:
+            accepted += part.from_draft
         if schedule and part.generation_tokens % 8 == 1:
             check_pressure()
         if part.text:
             output(text=part.text)
     if retained is not None:
         retain_history(previous, retained, cache)
+        previous["speculative"] = draft is not None
     processed = len(prompt) - cached
     prefill = processed / (prefill_time + part.prompt_tokens / part.prompt_tps)
+    metal = schedule.stats() if schedule else None
+    if draft is not None:
+        metal = dict(device=schedule.device, cache_mib=schedule.cache_mib,
+                     draft_depth=session.depth, draft_accepted=accepted, calibrated=True)
     output(stats=dict(tps=round(part.generation_tps, 2), tokens=part.generation_tokens,
                       prefill=round(prefill, 2), load=round(load, 3),
                       peak=mx.get_peak_memory(), truncated=part.finish_reason=="length",
                       cached=cached, prompt_tokens=processed, backend="MLX",
-                      metal=schedule.stats() if schedule else None))
+                      metal=metal))
 
 
 def check_pressure():
@@ -247,13 +309,14 @@ def main():
     elif qwen8:
         check_pressure()
         install_qwen8(model, schedule, mx)
+    session = DraftSession(path, model, load) if qwen8 else None
     delay = time.monotonic() - started
     previous = {}
     for line in sys.stdin:
         try:
             if qwen8:
                 check_pressure()
-            generate(json.loads(line), model, tokenizer, mx, stream_generate, delay, previous, speculator, schedule)
+            generate(json.loads(line), model, tokenizer, mx, stream_generate, delay, previous, speculator, schedule, session)
         except Exception as error:
             previous.clear()
             output(error=str(error))
