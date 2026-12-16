@@ -1,5 +1,6 @@
 """Measure an uninterrupted session and replay each token with stock batched MLX."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -57,13 +58,8 @@ def traffic(decoder, rows, read_gbps):
                 estimated_GBs_at_75=round(total * 75 / tokens / 1e9, 2))
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mtp", type=Path, default=ROOT / "build/q35/mtp.safetensors")
-    parser.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
-    if args.output.exists():
-        parser.error("Choose a new file for the results")
+@contextmanager
+def guarded_session():
     initial = snapshot()
     if initial["pressure"] != 1:
         sys.exit("Elevated memory pressure")
@@ -84,6 +80,21 @@ def main():
     thread = threading.Thread(target=guard, daemon=True)
     thread.start()
     try:
+        yield samples
+    finally:
+        done.set()
+        thread.join()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mtp", type=Path, default=ROOT / "build/q35/mtp.safetensors")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    if args.output.exists():
+        parser.error("Choose a new file for the results")
+    with guarded_session() as samples:
+        initial = samples[0]
         import mlx.core as mx
         from mlx_lm import load
         from larpy.inventory import scan
@@ -141,9 +152,6 @@ def main():
             json.dump(result, out, indent=2)
             out.write("\n")
         print(result["verified"])
-    finally:
-        done.set()
-        thread.join()
 
 
 if __name__ == "__main__":

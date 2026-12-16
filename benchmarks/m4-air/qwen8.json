@@ -1,0 +1,115 @@
+{
+  "model": "mlx-community/Qwen3-8B-4bit",
+  "revision": "545dc4251c05440727734bcd94334791f6ab0192",
+  "prompts": [
+    "Write a 1500-word beginner's guide to reading a weather map, including worked examples.",
+    "Write a complete Python implementation of an LRU cache with time-based expiry, then a comprehensive unittest suite with at least ten cases and detailed explanations.",
+    "Prepare a detailed ten-day itinerary for visiting a fictional city. Give a morning, afternoon and evening plan for each day and explain all your choices.",
+    "Write a Python CSV streaming parser from scratch. Include detailed comments, edge cases, tests and a walkthrough of the algorithm."
+  ],
+  "runs": {
+    "stock": [
+      {
+        "prompt": 0,
+        "tokens": 256,
+        "decode_s": 12.188644250000152,
+        "wall_s": 12.53287170800013,
+        "stream_tps": 20.92,
+        "sha256": "10741462eaae888da01f5643c93a429a40f568a8a55f807628b981dfbb93e182"
+      },
+      {
+        "prompt": 1,
+        "tokens": 256,
+        "decode_s": 12.357338625000011,
+        "wall_s": 12.771215999999868,
+        "stream_tps": 20.64,
+        "sha256": "71004c4250be8073b8741593a481243fb7671fd0b4b447a3b2d3657d31eb55b6"
+      },
+      {
+        "prompt": 2,
+        "tokens": 256,
+        "decode_s": 11.960150291999753,
+        "wall_s": 12.386379041999817,
+        "stream_tps": 21.32,
+        "sha256": "43456b712f098f4778bcef56af4563d6269ac53dbb941304000f689822546998"
+      },
+      {
+        "prompt": 3,
+        "tokens": 256,
+        "decode_s": 12.006212541999957,
+        "wall_s": 12.418175499999961,
+        "stream_tps": 21.24,
+        "sha256": "de74a95646adf91a550251ebd8cb6fcab26fcf356f011ddefa2cf2f9d43828be"
+      }
+    ],
+    "adaptive": [
+      {
+        "prompt": 0,
+        "tokens": 256,
+        "decode_s": 12.187474916999918,
+        "wall_s": 12.450948249999783,
+        "stream_tps": 20.92,
+        "sha256": "10741462eaae888da01f5643c93a429a40f568a8a55f807628b981dfbb93e182"
+      },
+      {
+        "prompt": 1,
+        "tokens": 256,
+        "decode_s": 12.132365166,
+        "wall_s": 12.55999129099996,
+        "stream_tps": 21.02,
+        "sha256": "71004c4250be8073b8741593a481243fb7671fd0b4b447a3b2d3657d31eb55b6"
+      },
+      {
+        "prompt": 2,
+        "tokens": 256,
+        "decode_s": 12.046810000000278,
+        "wall_s": 12.47579854200012,
+        "stream_tps": 21.17,
+        "sha256": "43456b712f098f4778bcef56af4563d6269ac53dbb941304000f689822546998"
+      },
+      {
+        "prompt": 3,
+        "tokens": 256,
+        "decode_s": 12.00661775000026,
+        "wall_s": 12.424581917000069,
+        "stream_tps": 21.24,
+        "sha256": "de74a95646adf91a550251ebd8cb6fcab26fcf356f011ddefa2cf2f9d43828be"
+      }
+    ]
+  },
+  "verified": {
+    "stock": {
+      "decode_tps": 21.03,
+      "wall_tps": 20.44,
+      "median_tps": 21.08,
+      "minimum_tps": 20.64,
+      "runs_at_75": 0,
+      "trials": 4
+    },
+    "adaptive": {
+      "decode_tps": 21.09,
+      "wall_tps": 20.52,
+      "median_tps": 21.095,
+      "minimum_tps": 20.92,
+      "runs_at_75": 0,
+      "trials": 4
+    }
+  },
+  "metal": {
+    "device": "Apple M4",
+    "cache_mib": 64,
+    "stride": 0,
+    "calibrated": true,
+    "median_ms": {
+      "0": 46.977,
+      "6": 46.863,
+      "12": 48.648
+    }
+  },
+  "read_probe_GBs": 82.32,
+  "projected_weight_bytes_per_token": 4257671168,
+  "peak_mlx_bytes": 4840646996,
+  "initial_swap_MiB": 0.0,
+  "peak_swap_MiB": 0.0,
+  "peak_pressure": 1
+}
