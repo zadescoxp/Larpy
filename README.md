@@ -4,6 +4,8 @@ Run local AI models on Apple silicon Macs. Larpy discovers your Ollama and Huggi
 
 [Get Larpy for Mac](https://github.com/zadescoxp/Larpy/releases/latest) · [Watch the demo](https://github.com/zadescoxp/Larpy/releases/latest/download/larpy-demo.mp4)
 
+![Larpy desktop app demo](docs/larpy-demo.gif)
+
 ## Install the app
 
 1. Download **Larpy-0.3.0-arm64.dmg**, open it and drag **Larpy** into **Applications**.
