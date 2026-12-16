@@ -1,0 +1,65 @@
+{
+  "device": "Apple M4",
+  "model": "mlx-community/Qwen3-8B-4bit",
+  "revision": "545dc4251c05440727734bcd94334791f6ab0192",
+  "rows": [
+    {
+      "layer": "self_attn.k_proj",
+      "width": 3,
+      "current_us": 150.31,
+      "candidate_us": 154.5,
+      "change_pct": 2.79
+    },
+    {
+      "layer": "self_attn.k_proj",
+      "width": 4,
+      "current_us": 194.42,
+      "candidate_us": 272.92,
+      "change_pct": 40.37
+    },
+    {
+      "layer": "self_attn.q_proj",
+      "width": 3,
+      "current_us": 162.89,
+      "candidate_us": 163.78,
+      "change_pct": 0.55
+    },
+    {
+      "layer": "self_attn.q_proj",
+      "width": 4,
+      "current_us": 220.51,
+      "candidate_us": 203.12,
+      "change_pct": -7.89
+    },
+    {
+      "layer": "mlp.gate_proj",
+      "width": 3,
+      "current_us": 347.74,
+      "candidate_us": 362.53,
+      "change_pct": 4.25
+    },
+    {
+      "layer": "mlp.gate_proj",
+      "width": 4,
+      "current_us": 401.58,
+      "candidate_us": 362.63,
+      "change_pct": -9.7
+    },
+    {
+      "layer": "mlp.down_proj",
+      "width": 3,
+      "current_us": 334.99,
+      "candidate_us": 330.54,
+      "change_pct": -1.33
+    },
+    {
+      "layer": "mlp.down_proj",
+      "width": 4,
+      "current_us": 399.19,
+      "candidate_us": 360.56,
+      "change_pct": -9.68
+    }
+  ],
+  "peak_mlx_bytes": 85852200,
+  "peak_pressure": 1
+}
