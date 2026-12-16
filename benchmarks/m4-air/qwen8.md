@@ -69,3 +69,14 @@ Run these checks from the checkout on a Mac with the pinned checkpoints. The fir
 ```
 
 The default run reads the verified local draft depth. Explicit depth overrides and the hybrid apply only to this process. Add `--paged` to test mapping the target's input table from the checkpoint. This avoids a roughly 350 MB MLX allocation during the timed run but synchronizes token IDs with the CPU. Stock replay restores the normal input table after unloading the draft. The guard stops the process on elevated pressure or sampled swap growth above 128 MiB.
+
+### Full hybrid comparison
+
+The [three-draft hybrid](qwen8-hybrid.json) also completed four 512-token replies. Each reply matched its stock replay and the corresponding two-draft token hash. Sampled memory pressure stayed normal and swap remained zero.
+
+| Configuration | Decode tokens/s | Including prefill | Blocks | Mean ms/block | Replies at 40 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calibrated two drafts | 35.12 | 34.28 | 975 | 59.69 | 0/4 |
+| Three drafts with four-row projections | 25.04 | 24.45 | 859 | 95.03 | 0/4 |
+
+The hybrid saved 116 blocks, but each took longer on average. Keep the existing two-draft calibration on this Mac. The runs were sequential with the hybrid second and differed in both depth and kernel. They do not isolate the cost of either change or establish a hardware ceiling.
