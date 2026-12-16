@@ -511,7 +511,9 @@ function Composer({
                 ? "Experimental Metal decoding · drafts two tokens · recomputes chat history"
                 : "Prediction head missing · click for setup"}
               onClick={() => mtpReady ? toggleMtp(!mtpOn) :
-                notice("Run python3 scripts/fetch_qwen_mtp.py in Larpy, then rescan Models.")}
+                notice(model.includes("-4B-")
+                  ? "Run python3 scripts/fetch_qwen_mtp.py in Larpy, then rescan Models."
+                  : `Run python3 scripts/fetch_small_mtp.py ${model.split("-").at(-3)} in Larpy, then rescan Models.`)}
             >
               <Zap size={14} fill={mtpOn ? "currentColor" : "none"} />
               Metal MTP{!mtpReady && " setup"}
@@ -559,7 +561,11 @@ function App() {
   const { sessions, model, profile, metrics, motion, results } = data;
   const choices = models.filter((m) => m.chat);
   const mtpReady = choices.find((m) => m.name === model)?.mtp;
-  const mtpOn = mtpReady === true && data.mtp === true;
+  const legacyMtp = model === "mlx-community/Qwen3.5-4B-MLX-4bit" && data.mtp === true;
+  const mtpOn = mtpReady === true && (data.mtpByModel?.[model] ?? legacyMtp);
+  const decoderSetting = (enabled) => ({
+    mtpByModel: { ...data.mtpByModel, [model]: enabled },
+  });
   const [compare, setCompare] = useState(false);
   const engines = mtpReady && compare;
   const resultKey = engines ? model + "/decoders" : model;
@@ -933,7 +939,7 @@ function App() {
               mtpReady={mtpReady}
               mtpOn={mtpOn}
               toggleMtp={(mtp) => {
-                patch({ mtp });
+                patch(decoderSetting(mtp));
                 notice(mtp ? "Metal MTP on · chat history will be recomputed" : "Standard MLX on");
               }}
               key={active || "new"}
@@ -1197,7 +1203,7 @@ function App() {
                     <button
                       className="secondary"
                       onClick={() => {
-                        patch(engines ? { mtp: r.measured === "Metal MTP" } : { profile: r.measured });
+                        patch(engines ? decoderSetting(r.measured === "Metal MTP") : { profile: r.measured });
                         close();
                         notice(r.measured + (engines ? " enabled" : " profile applied"));
                       }}

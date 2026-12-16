@@ -16,7 +16,7 @@ def main():
     chat.add_argument("model")
     chat.add_argument("prompt", nargs="?")
     chat.add_argument("--mtp", metavar="HEAD.safetensors",
-                      help="Experimental Qwen3.5 4B Metal decoder with a local prediction head")
+                      help="Experimental Qwen3.5 0.8B, 2B or 4B Metal decoder with a local prediction head")
     chat.add_argument("--profile", choices=["Auto", *PROFILES], default="Auto")
     bench = subs.add_parser("bench", help="Compare balanced and low-memory profiles")
     bench.add_argument("model")

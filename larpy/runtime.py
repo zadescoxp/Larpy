@@ -14,6 +14,8 @@ from .inventory import scan
 from .native import MLX
 from .tuning import choose, save_profile
 
+MTP_MODELS = {f"mlx-community/Qwen3.5-{size}-MLX-4bit": size for size in ("0.8B", "2B", "4B")}
+
 PROFILES = {
     "Balanced": {"num_ctx": 4096, "num_batch": 512},
     "Low memory": {"num_ctx": 2048, "num_batch": 128},
@@ -86,10 +88,10 @@ class Runtime:
 
     def verify(self, model):
         if self.mlx.mtp is not None:
-            if model != "mlx-community/Qwen3.5-4B-MLX-4bit":
-                raise ValueError("--mtp requires mlx-community/Qwen3.5-4B-MLX-4bit")
+            if model not in MTP_MODELS:
+                raise ValueError("--mtp requires Qwen3.5 0.8B, 2B or 4B MLX 4-bit")
             if not Path(self.mlx.mtp).is_file():
-                raise ValueError("Missing MTP head. Run python scripts/fetch_qwen_mtp.py first.")
+                raise ValueError("Missing MTP head. Pass the matching local prediction head to --mtp.")
         match = next((m for m in scan() if m.name == model and m.chat), None)
         if not match:
             raise ValueError("Select an installed Ollama or supported MLX text model from Models.")

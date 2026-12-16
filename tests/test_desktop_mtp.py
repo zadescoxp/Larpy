@@ -7,6 +7,19 @@ from larpy.runtime import Runtime
 
 
 class DesktopMTPTests(unittest.TestCase):
+    def test_small_models_require_their_own_heads(self):
+        from tempfile import TemporaryDirectory
+        from larpy.desktop import prediction_head
+
+        with TemporaryDirectory() as folder, patch("larpy.desktop.storage", return_value=Path(folder)):
+            (Path(folder) / "mtp.safetensors").touch()
+            for size in ("0.8B", "2B"):
+                name = MTP_MODEL.replace("4B", size)
+                self.assertIsNone(prediction_head(name))
+                head = Path(folder) / f"mtp-{size}.safetensors"
+                head.touch()
+                self.assertEqual(prediction_head(name), head)
+
     def test_switch_releases_worker(self):
         bridge = Bridge()
         initial = bridge._engine

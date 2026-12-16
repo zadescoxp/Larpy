@@ -12,15 +12,18 @@ import tempfile
 import threading
 
 from .inventory import scan
-from .runtime import Runtime
+from .runtime import Runtime, MTP_MODELS
 from .tuning import storage, calibration
 
 
 MTP_MODEL = "mlx-community/Qwen3.5-4B-MLX-4bit"
 
 
-def prediction_head():
+def prediction_head(model=MTP_MODEL):
     """Resolve a local head without accepting paths from the web view."""
+    if model != MTP_MODEL:
+        head = storage() / f"mtp-{MTP_MODELS[model]}.safetensors"
+        return head if head.is_file() else None
     installed = storage() / "mtp.safetensors"
     if installed.is_file():
         return installed
@@ -70,8 +73,8 @@ class Bridge:
         return {"models": models, "hardware": hardware(), "state": state}
 
     def models(self):
-        ready = prediction_head() is not None
-        return [dict(asdict(m), mtp=ready if m.chat and m.name == MTP_MODEL else None)
+        ready = {name: prediction_head(name) is not None for name in MTP_MODELS}
+        return [dict(asdict(m), mtp=ready.get(m.name) if m.chat else None)
                 for m in scan()]
 
     def save(self, state):
@@ -119,9 +122,9 @@ class Bridge:
                 raise ValueError("Comparison requires Metal MTP.")
             head = None
             if mtp:
-                if model != MTP_MODEL or task not in ("chat", "compare"):
-                    raise ValueError("Metal MTP requires a Qwen3.5 4B MLX chat.")
-                head = prediction_head()
+                if model not in MTP_MODELS or task not in ("chat", "compare"):
+                    raise ValueError("Metal MTP requires a supported Qwen3.5 MLX chat.")
+                head = prediction_head(model)
                 if head is None:
                     raise ValueError("Prediction head missing. Rescan Models or turn off Metal MTP.")
             if self._engine.mlx.mtp != head:

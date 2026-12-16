@@ -74,7 +74,24 @@ Run `node --test tests/titles.test.mjs` and `.venv/bin/python -m unittest discov
 
 Run `scripts/build-mac.sh` to build the local app. The ad hoc signature is for local use. This build has not been notarized or tested on Windows or Linux.
 
-## Experimental Qwen3.5 4B Metal decoder
+## Experimental Qwen3.5 Metal decoder
+
+### 0.8B and 2B
+
+With the MLX extra installed, run these commands from the checkout. Set `size=2B` for the larger checkpoint. Skip the first Python command if the model is cached.
+
+```sh
+size=0.8B
+model="mlx-community/Qwen3.5-${size}-MLX-4bit"
+.mlx-env/bin/python -c 'from huggingface_hub import snapshot_download; import sys; snapshot_download(sys.argv[1], allow_patterns=["*.json","*.safetensors","*.txt","*.jinja"])' "$model"
+python3 scripts/fetch_small_mtp.py "$size"
+head="$HOME/Library/Application Support/Larpy/mtp-${size}.safetensors"
+python3 -m larpy chat "$model" --mtp "$head"
+```
+
+The installer verifies the SHA-256 of the prediction head before saving it. In the desktop app, rescan **Models**, select the matching MLX model and turn on **Metal MTP**. Each model keeps its own setting. Both smaller models use single-token projections during verification to reduce rounding differences.
+
+### 4B
 
 On Apple Silicon, install the MLX extra and cache the exact `mlx-community/Qwen3.5-4B-MLX-4bit` model. From this checkout, download the prediction head once (about 241 MB from the official Qwen3.5-4B checkpoint), then start a chat.
 
@@ -85,11 +102,13 @@ python3 -m larpy chat mlx-community/Qwen3.5-4B-MLX-4bit --mtp build/q35/mtp.safe
 
 In the desktop app, select **Qwen 3.5 4B** from MLX, then click **Metal MTP** beside the profile selector. The blue button indicates that it is on. Larpy remembers the setting only for this model. Expand a reply’s metrics for peak MLX allocation and accepted draft tokens. Turn Metal MTP off to use the standard conversation cache.
 
+### How it works
+
 With Metal MTP enabled, both CLI and desktop automatically time dispatch intervals of 4, 8 and 16 layers over the first 72 full verification blocks across replies. The worker keeps 8 unless another interval reduces median time by more than 3%. It recalibrates when the worker restarts, including after two idle minutes. Expand reply metrics to see the device, calibration status and idle cache limit. This runs independently of the chat context profile.
 
 The idle MLX allocator cache uses the smaller of 1/256 of unified RAM and 1/128 of Metal’s recommended working set, bounded to 16–256 MiB. Typical 16, 24 and 32 GiB configurations allow 64, 96 and 128 MiB respectively. These are conservative defaults for reusable allocations. Live weights, recurrent state and context require additional memory. More RAM alone does not predict decoding speed.
 
-The desktop app looks for `mtp.safetensors` in its local data folder (`~/Library/Application Support/Larpy` on macOS), then in the checkout’s `build/q35` directory. After fetching the head, rescan Models. For the bundled app, keep the original checkout and its MLX environment in place.
+For 4B the desktop app looks for `mtp.safetensors` in its local data folder (`~/Library/Application Support/Larpy` on macOS), then in the checkout’s `build/q35` directory. After fetching the head, rescan Models. For the bundled app, keep the original checkout and its MLX environment in place.
 
 In **Benchmarks → MLX vs Metal MTP**, Larpy runs the decoders one at a time using Balanced. It discards a warm-up and reports median request throughput including prompt processing for three prompts. The **Use decoder** button changes chat mode without modifying the profile or Auto calibration. The separate Profiles tab still benchmarks standard MLX.
 
