@@ -81,8 +81,11 @@ def _huggingface(snapshot: Path, name: str) -> Model:
     detail = f"{missing} missing or empty weights" if missing else (
         "" if files else "no recognized weights")
     formats = ", ".join(sorted({p.suffix[1:].lower() for p in files}))
+    qwen8 = (name == "mlx-community/Qwen3-8B-4bit" and info.get("model_type") == "qwen3"
+             and bits == 4 and info.get("num_hidden_layers") == 36
+             and info.get("hidden_size") == 4096)
     eligible = (name.startswith("mlx-community/") and status == "present"
-                and info.get("model_type") in {"qwen3_5", "gemma4"}
+                and (qwen8 or info.get("model_type") in {"qwen3_5", "gemma4"})
                 and not info.get("model_file") and "safetensors" in formats
                 and all((snapshot / f).is_file() for f in ("tokenizer.json", "tokenizer_config.json")))
     chat = eligible and interpreter() is not None

@@ -56,3 +56,23 @@ class InventoryTest(unittest.TestCase):
         folder.mkdir(parents=True)
         (folder / "model.index.json").write_text('{"weight_map":{"w":"../outside"}}')
         self.assertEqual(self.models()[0].status, "error")
+
+    def test_qwen8_requires_matching_snapshot_and_local_runtime(self):
+        from unittest.mock import patch
+
+        folder = self.hub / "models--mlx-community--Qwen3-8B-4bit/snapshots/abc"
+        folder.mkdir(parents=True)
+        config = dict(model_type="qwen3", num_hidden_layers=36, hidden_size=4096,
+                      quantization=dict(bits=4))
+        (folder / "config.json").write_text(json.dumps(config))
+        for name in ("tokenizer.json", "model.safetensors"):
+            (folder / name).write_bytes(b"x")
+        with patch("larpy.inventory.interpreter", return_value=Path("python")):
+            self.assertFalse(self.models()[0].chat)
+            (folder / "tokenizer_config.json").write_text("{}")
+            self.assertTrue(self.models()[0].chat)
+            with patch("larpy.inventory.interpreter", return_value=None):
+                self.assertFalse(self.models()[0].chat)
+            config["num_hidden_layers"] = 28
+            (folder / "config.json").write_text(json.dumps(config))
+            self.assertFalse(self.models()[0].chat)
