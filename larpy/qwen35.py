@@ -213,11 +213,13 @@ class PredictionHead(nn.Module):
 
 
 class Speculator:
-    def __init__(self, model, head, depth=2, vocab=65536):
+    def __init__(self, model, head, depth=2, vocab=None):
         if head.small and depth > 3:
             raise ValueError("Small models support at most three drafts")
         if not 1 <= depth <= 7:
             raise ValueError("Draft depth must be between 1 and 7")
+        if vocab is None:
+            vocab = 32768 if head.small else 65536
         if not 1 <= vocab <= 248320:
             raise ValueError("Invalid draft vocabulary size")
         self.model = model
@@ -273,6 +275,9 @@ class Speculator:
             inputs = shifted[:, -1:]
             if depth:
                 draft = self.propose(hidden, shifted, cache, depth)
+                # Overlap the draft GPU pass with building the verifier graph.
+                if self.head.small:
+                    mx.async_eval(draft)
                 inputs = mx.concatenate([inputs, draft], axis=1)
             schedule = self.schedule
             measure = schedule and not schedule.ready and depth == 2
