@@ -44,3 +44,26 @@ Initial experiments with ordinary batched verification changed token choices, in
 The live worker reused 645 prompt tokens. The cached and fresh follow-up had identical text, with first text at 0.965 and 5.614 seconds respectively. The draft adds prefill and loading work, which can outweigh faster decoding for short answers. The first native desktop smoke test stopped on a macOS memory warning. A retry after recovery passed with the guard active. Choose Low memory to release the draft and use only the target.
 
 See the [local calibration instructions](../../README.md#optional-speculative-decoding-for-qwen3-8b). The profile is tied to the local environment and is excluded from the repository.
+
+## Checking a sustained 40 tokens/s
+
+The new gate requires **each of four consecutive 512-token replies** to generate at least 40 tokens/s after its first token. It counts stalls and uses unrounded times. The test replays the entire workload with stock MLX after timing. A token mismatch or early stop prevents a verified report. A successful run covers this workload, without establishing long-term thermal stability.
+
+The previous 256-token calibration reached 29.31 tokens/s with two drafts. Reaching 40 at the same acceptance would require cutting elapsed decode time by 26.7%. The new full-model runs stopped on macOS memory pressure during loading, including the attempt with on-demand input embeddings. Sampled swap stayed at zero. There is **no new sustained result**. The current worker and its existing local calibration are unchanged.
+
+### Projection experiments
+
+The [layer measurements](qwen8-rows.json) compare the existing two-output-row Metal kernel against a variant that loads four rows of packed weights and streams four input values at a time. Each timing is the median of 20 alternating samples, each averaged over layers 0, 17 and 35. The inputs are synthetic BF16 activations with real checkpoint weights. Every sampled result matched the single-token projection.
+
+At width four (three drafts), gate and down projections took about 9.7% less time, while key projection took 40.4% longer. At width three (two drafts), the changes ranged from 1.3% faster to 4.3% slower. These are isolated projection timings. The experimental hybrid keeps the original kernel for narrow output matrices. It matched all output elements of nine isolated transformer block comparisons across the same three layers and prefix lengths 255, 512 and 1,024.
+
+Run these checks from the checkout on a Mac with the pinned checkpoints. The first two commands load only selected weights. The last two require space for both models. Choose unused output paths.
+
+```sh
+.mlx-env/bin/python benchmarks/experimental/compare_rows.py --output build/qwen8-rows.json
+.mlx-env/bin/python benchmarks/experimental/check_blocks.py
+.mlx-env/bin/python benchmarks/experimental/sustain8.py --output build/qwen8-sustained.json
+.mlx-env/bin/python benchmarks/experimental/sustain8.py --depth 3 --four-rows --output build/qwen8-hybrid.json
+```
+
+The default run reads the verified local draft depth. Explicit depth overrides and the hybrid apply only to this process. Add `--paged` to test mapping the target's input table from the checkpoint. This avoids a roughly 350 MB MLX allocation during the timed run but synchronizes token IDs with the CPU. Stock replay restores the normal input table after unloading the draft. The guard stops the process on elevated pressure or sampled swap growth above 128 MiB.
