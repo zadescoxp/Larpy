@@ -72,6 +72,11 @@ def main():
             sys.stdout.flush()
             if "proposed" in stats:
                 print(f"Larpy Metal · accepted {stats['accepted']}/{stats['proposed']} drafts", file=sys.stderr)
+            if metal := stats.get("metal"):
+                schedule = (f"dispatch every {metal['stride']} layers"
+                            if metal["calibrated"] else "tuning Metal schedule")
+                print(f"{metal['device']} · {metal['cache_mib']} MiB idle cache limit · {schedule}",
+                      file=sys.stderr)
             print(f"{stats['tps']} tok/s · {stats['tokens']} tokens · first token {stats['first']}s · {stats['profile']} · {stats.get('cached', 0)} cached", file=sys.stderr)
             if args.prompt is not None:
                 break

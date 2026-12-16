@@ -235,6 +235,14 @@ function Message({ item, streaming, metrics, retry }) {
                     <>
                       {" "}· Metal MTP · {gb(s.peak)} peak · {s.accepted} of{" "}
                       {s.proposed} draft tokens accepted
+                      {s.metal && (
+                        <>
+                          {" "}· {s.metal.device} · {s.metal.cache_mib} MiB idle cache limit ·{" "}
+                          {s.metal.calibrated
+                            ? `dispatch every ${s.metal.stride} layers`
+                            : "tuning Metal schedule"}
+                        </>
+                      )}
                     </>
                   )}
                   {s.backend === "MLX" && (

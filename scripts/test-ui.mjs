@@ -42,7 +42,15 @@ try {
                   {
                     text: "Here's an iterative solution in Python. <img src=x onerror=alert(1)>\n\n```python\ndef reverse_list(head):\n    previous = None\n    while head is not None:\n        next_node = head.next\n        head.next = previous\n        previous = head\n        head = next_node\n    return previous\n```",
                   },
-                  { done: true, stats: { tps: 21, tokens: 4, first: 0.23 } },
+                  {
+                    done: true,
+                    stats: {
+                      tps: 21, tokens: 4, first: 0.23,
+                      backend: "Larpy Metal MTP", peak: 2800000000,
+                      accepted: 1, proposed: 2,
+                      metal: { device: "Apple M4", cache_mib: 64, calibrated: true, stride: 8 },
+                    },
+                  },
                 ]
               : [
                   { measured: "Balanced", tps: 22, first: 0.17 },
@@ -64,6 +72,9 @@ try {
     .fill("anyways what is the code for reversing a linked list ?");
   await page.keyboard.press("Enter");
   await page.getByText(/21 tok/).waitFor();
+  await page.getByText(/21 tok/).click();
+  await page.getByText(/Apple M4 · 64 MiB idle cache limit · dispatch every 8 layers/).waitFor();
+  await page.getByText(/21 tok/).click();
   assert.equal(await page.locator(".markdown img").count(), 0);
   assert.ok((await page.locator(".hljs-keyword").count()) > 1);
   await page.waitForTimeout(430);
