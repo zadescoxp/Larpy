@@ -123,6 +123,8 @@ def worker_module(name):
 
 def load_speculator(model, path):
     module = worker_module("qwen35")
+    if model.language_model.args.hidden_size != 2560:
+        module.small_project = worker_module("qwen8").project
     module.Decoder(model)  # Check the target before loading the draft layer.
     return module.Speculator(model, module.PredictionHead(model, path))
 

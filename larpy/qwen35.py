@@ -1,4 +1,4 @@
-"""Single-sequence Apple Silicon decoder for the 4-bit MLX Qwen3.5 4B checkpoint.
+"""Single-sequence Apple Silicon decoder for the 4-bit MLX Qwen3.5 family.
 
 MLX-LM supplies checkpoint conversion, tokenizer and prompt caches. Speculative
 blocks keep a state for each possible acceptance length. Only the 8 attention
@@ -11,7 +11,11 @@ import mlx.nn as nn
 from mlx_lm.models.gated_delta import compute_g, normalize_qk
 from mlx_lm.models.activations import swiglu
 
-# Each SIMD group owns a row of the delta memory. The 32 value heads
+if __package__:
+    from .qwen8 import project as small_project
+# The isolated desktop worker supplies the same function from its bundled sibling.
+
+# Each SIMD group owns a row of the delta memory. The value heads
 # share 16 query/key heads. Store a checkpoint after each proposed token.
 _delta = mx.fast.metal_kernel(
     name="larpy_delta_checkpoints",
@@ -23,22 +27,22 @@ _delta = mx.fast.metal_kernel(
     uint head = row / 128;
     uint col = lane * 4;
     uint cell = row * 128 + col;
-    uint shared = (head / 2) * 128 + col;
+    uint shared = (head / (Heads / 16)) * 128 + col;
     float4 mem = float4(initial[cell], initial[cell+1], initial[cell+2], initial[cell+3]);
     for (uint t=0; t<Steps; t++) {
         uint j = t * 2048 + shared;
-        uint i = t * 4096 + row;
+        uint i = t * Heads * 128 + row;
         float4 k = float4(key[j], key[j+1], key[j+2], key[j+3]);
         float4 q = float4(query[j], query[j+1], query[j+2], query[j+3]);
-        mem *= float(forget[t*32 + head]);
+        mem *= float(forget[t*Heads + head]);
         float similarity = 0;
         for (int d=0; d<4; ++d) similarity += mem[d] * k[d];
-        float change = (float(value[i]) - simd_sum(similarity)) * float(beta[t*32 + head]);
+        float change = (float(value[i]) - simd_sum(similarity)) * float(beta[t*Heads + head]);
         mem += change * k;
         float score = 0;
         for (int d=0; d<4; ++d) {
             score += mem[d] * q[d];
-            history[t*524288 + cell + d] = mem[d];
+            history[t*Heads*16384 + cell + d] = mem[d];
         }
         float sum = simd_sum(score);
         if (lane == 0) readout[i] = T(sum);
@@ -49,31 +53,52 @@ _delta = mx.fast.metal_kernel(
 
 def delta_states(q, k, v, g, beta, state):
     steps = q.shape[1]
+    heads = v.shape[2]
     if (q.shape != (1, steps, 16, 128) or k.shape != q.shape
-            or v.shape != (1, steps, 32, 128) or g.shape != (1, steps, 32)
-            or beta.shape != g.shape or state.shape != (1, 32, 128, 128)
+            or heads not in (16, 32) or v.shape != (1, steps, heads, 128)
+            or g.shape != (1, steps, heads)
+            or beta.shape != g.shape or state.shape != (1, heads, 128, 128)
             or state.dtype != mx.float32 or not 1 <= steps <= 8):
         raise ValueError("Unsupported Qwen3.5 delta state or verification width")
     return _delta(inputs=[q, k, v, g, beta, state],
-                  template=[("Steps", steps), ("T", v.dtype)],
-                  grid=(32, 4096, 1), threadgroup=(32, 4, 1),
-                  output_shapes=[v.shape, (steps, 32, 128, 128)],
+                  template=[("Steps", steps), ("Heads", heads), ("T", v.dtype)],
+                  grid=(32, heads*128, 1), threadgroup=(32, 4, 1),
+                  output_shapes=[v.shape, (steps, heads, 128, 128)],
                   output_dtypes=[v.dtype, mx.float32])
 
 
-def recurrent(attn, x, cache):
+def linear(layer, x):
+    return layer(x)
+
+
+def small_attention(a, x, cache, project):
+    n, start = x.shape[1], cache.offset
+    q, gate = mx.split(project(a.q_proj, x).reshape(1, n, 8, 512), 2, axis=-1)
+    k = project(a.k_proj, x).reshape(1, n, 2, 256)
+    v = project(a.v_proj, x).reshape(1, n, 2, 256)
+    q = a.rope(a.q_norm(q).transpose(0, 2, 1, 3), offset=start)
+    k = a.rope(a.k_norm(k).transpose(0, 2, 1, 3), offset=start)
+    k, v = cache.update_and_fetch(k, v.transpose(0, 2, 1, 3))
+    parts = [mx.fast.scaled_dot_product_attention(
+        q[:, :, i:i+1], k[:, :, :start+i+1], v[:, :, :start+i+1], scale=a.scale)
+        for i in range(n)]
+    out = mx.concatenate(parts, axis=2).transpose(0, 2, 1, 3).reshape(1, n, 2048)
+    return project(a.o_proj, out * mx.sigmoid(gate.reshape(out.shape)))
+
+
+def recurrent(attn, x, cache, project=linear):
     steps = x.shape[1]
-    conv = mx.concatenate([cache[0], attn.in_proj_qkv(x)], axis=1)
+    conv = mx.concatenate([cache[0], project(attn.in_proj_qkv, x)], axis=1)
     y = attn.conv1d(conv)
     y = nn.silu(y)
     q, k, v = mx.split(y, [2048, 4096], axis=-1)
     q, k = normalize_qk(q.reshape(1, steps, 16, 128), k.reshape(1, steps, 16, 128),
                         inv_scale=128**-0.5, eps=1e-6)
-    g = compute_g(attn.A_log, attn.in_proj_a(x), attn.dt_bias)
-    beta = mx.sigmoid(attn.in_proj_b(x))
-    out, history = delta_states(q, k, v.reshape(1, steps, 32, 128), g, beta, cache[1])
-    gated = attn.norm(out, attn.in_proj_z(x).reshape(out.shape))
-    return attn.out_proj(gated.reshape(1, steps, 4096)), (cache, conv, history)
+    g = compute_g(attn.A_log, project(attn.in_proj_a, x), attn.dt_bias)
+    beta = mx.sigmoid(project(attn.in_proj_b, x))
+    out, history = delta_states(q, k, v.reshape(1, steps, -1, 128), g, beta, cache[1])
+    gated = attn.norm(out, project(attn.in_proj_z, x).reshape(out.shape))
+    return project(attn.out_proj, gated.reshape(1, steps, -1)), (cache, conv, history)
 
 
 class Decoder:
@@ -84,19 +109,35 @@ class Decoder:
         dims = (args.hidden_size, args.num_hidden_layers, args.full_attention_interval,
                 args.linear_num_key_heads, args.linear_num_value_heads, args.linear_conv_kernel_dim,
                 args.linear_key_head_dim, args.linear_value_head_dim, args.vocab_size)
-        if dims != (2560, 32, 4, 16, 32, 4, 128, 128, 248320) or not args.tie_word_embeddings:
-            raise ValueError("Expected Qwen3.5 4B with tied embeddings")
+        supported = {(width, layers, 4, 16, heads, 4, 128, 128, 248320)
+                     for width, layers, heads in [(1024, 24, 16), (2048, 24, 16), (2560, 32, 32)]}
+        if dims not in supported or not args.tie_word_embeddings:
+            raise ValueError("Expected Qwen3.5 0.8B, 2B or 4B with tied embeddings")
+        self.kernel = linear
+        if args.hidden_size != 2560:
+            if (args.num_attention_heads, args.num_key_value_heads, args.head_dim) != (8, 2, 256):
+                raise ValueError("Unsupported small Qwen3.5 attention layout")
+            self.kernel = small_project
         self.model = model
         self.net = model.model
         self.embedding = self.net.embed_tokens
         if getattr(self.embedding, "bits", None) != 4 or self.embedding.group_size != 64:
             raise ValueError("Expected 4-bit MLX weights with group size 64")
+        if self.kernel is not linear:
+            for _, layer in model.named_modules():
+                if isinstance(layer, (nn.QuantizedLinear, nn.QuantizedEmbedding)):
+                    if (layer.bits != 4 or layer.group_size != 64 or layer.mode != "affine"
+                            or layer.weight.shape[0] % 8 or layer.weight.shape[1] % 64):
+                        raise ValueError("Unsupported small Qwen3.5 quantization")
         self.cache = model.make_cache()
         self.pending = []
         self.width = 0
 
     def project(self, hidden):
-        return self.embedding.as_linear(self.net.norm(hidden))
+        norm = self.net.norm(hidden)
+        if self.kernel is linear:
+            return self.embedding.as_linear(norm)
+        return self.kernel(self.embedding, norm)
 
     def forward(self, ids, verify=False, stride=8):
         if self.width:
@@ -106,20 +147,23 @@ class Decoder:
             raise ValueError("Prefill first, then verify 1 to 8 tokens")
         x = self.embedding(ids)
         mask = "causal" if n > 1 else None
+        project = self.kernel if verify else linear
         for index, (block, cache) in enumerate(zip(self.net.layers, self.cache)):
             norm = block.input_layernorm(x)
             if block.is_linear:
                 if verify:
-                    residual, checkpoint = recurrent(block.linear_attn, norm, cache)
+                    residual, checkpoint = recurrent(block.linear_attn, norm, cache, project)
                     self.pending.append(checkpoint)
                 else:
                     residual = block.linear_attn(norm, cache=cache)
+            elif project is not linear:
+                residual = small_attention(block.self_attn, norm, cache, project)
             else:
                 residual = block.self_attn(norm, mask=mask, cache=cache)
             x = x + residual
             mlp = block.mlp
             norm = block.post_attention_layernorm(x)
-            x = x + mlp.down_proj(swiglu(mlp.gate_proj(norm), mlp.up_proj(norm)))
+            x = x + project(mlp.down_proj, swiglu(project(mlp.gate_proj, norm), project(mlp.up_proj, norm)))
             # Overlap Metal work with graph construction at full attention boundaries.
             if verify and (index - 3) % stride == 0:
                 mx.async_eval(x)
@@ -146,11 +190,13 @@ class PredictionHead(nn.Module):
 
         super().__init__()
         args = model.language_model.args
-        self.fc = nn.Linear(5120, 2560, bias=False)
+        width = args.hidden_size
+        self.small = width != 2560
+        self.fc = nn.Linear(2 * width, width, bias=False)
         self.layers = [DecoderLayer(args, 3)]
-        self.norm = nn.RMSNorm(2560, eps=1e-6)
-        self.pre_fc_norm_embedding = nn.RMSNorm(2560, eps=1e-6)
-        self.pre_fc_norm_hidden = nn.RMSNorm(2560, eps=1e-6)
+        self.norm = nn.RMSNorm(width, eps=1e-6)
+        self.pre_fc_norm_embedding = nn.RMSNorm(width, eps=1e-6)
+        self.pre_fc_norm_hidden = nn.RMSNorm(width, eps=1e-6)
         weights = mx.load(path, format="safetensors")
         # Upstream Qwen RMSNorm stores a residual relative to one.
         self.load_weights([(k, v + 1 if v.ndim == 1 else v) for k, v in weights.items()])
@@ -162,11 +208,14 @@ class PredictionHead(nn.Module):
         x = self.fc(mx.concatenate([self.pre_fc_norm_embedding(embedded),
                                     self.pre_fc_norm_hidden(hidden)], axis=-1))
         mask = "causal" if x.shape[1] > 1 else None
-        return self.layers[0](x, mask=mask, cache=cache)[:, -1:, :]
+        result = self.layers[0](x, mask=mask, cache=cache)[:, -1:, :]
+        return self.norm(result) if self.small else result
 
 
 class Speculator:
     def __init__(self, model, head, depth=2, vocab=65536):
+        if head.small and depth > 3:
+            raise ValueError("Small models support at most three drafts")
         if not 1 <= depth <= 7:
             raise ValueError("Draft depth must be between 1 and 7")
         if not 1 <= vocab <= 248320:
@@ -179,11 +228,13 @@ class Speculator:
 
     def propose(self, hidden, ids, cache, depth):
         embedding = self.model.model.embed_tokens
+        if self.head.small:
+            hidden = self.model.model.norm(hidden)
         drafts = []
         for _ in range(depth):
             hidden = self.head(hidden, embedding(ids), cache)
             logits = mx.quantized_matmul(
-                self.head.norm(hidden), embedding.weight[:self.vocab],
+                hidden if self.head.small else self.head.norm(hidden), embedding.weight[:self.vocab],
                 embedding.scales[:self.vocab], embedding.biases[:self.vocab],
                 bits=4, group_size=64)
             ids = mx.argmax(logits, axis=-1)
@@ -207,7 +258,7 @@ class Speculator:
         for start in range(0, len(prompt)-1, batch):
             end = min(start + batch, len(prompt)-1)
             h = engine.forward(ids[:, start:end])
-            self.head(h, engine.embedding(ids[:, start+1:end+1]), cache)
+            self.head(engine.net.norm(h) if self.head.small else h, engine.embedding(ids[:, start+1:end+1]), cache)
             mx.eval([c.state for c in engine.cache], cache.state)
         hidden = engine.forward(ids[:, -1:])
         first = mx.argmax(engine.project(hidden[:, -1:, :]), axis=-1)
