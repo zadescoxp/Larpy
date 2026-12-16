@@ -80,3 +80,17 @@ The [completed run](mtp-sustained.json) achieved **55.08 tokens/s** across 2,044
 An initial attempt stopped on a memory warning. After recovery, pressure stayed normal throughout the completed run and sampled swap never exceeded its starting value. Peak MLX allocation was 2.60 GiB.
 
 With 2.116 tokens per block on this workload, reaching 75 requires reducing average block time from 38.41 to 28.21 ms (26.6%) at unchanged acceptance. At unchanged block time it would require 2.88 tokens per block, close to the three-token maximum.
+
+## Per-device Metal scheduling on the 16 GiB M4 Air
+
+The [15 short trials](mtp-adaptive.json) averaged 57.64 tokens/s combined and matched every archived response. The three fresh workers selected dispatch intervals of 16, 8 and 8 layers respectively. Each worker used a 64 MiB idle cache limit. Timing differences this small can vary with system load.
+
+The [four 512-token responses](mtp-adaptive-long.json) averaged 54.75 tokens/s versus the earlier 55.08. These separate sessions show no clear speedup. All four hashes matched the prior long run and all 2,048 greedy choices matched the batched reference. Sampled pressure stayed normal with zero swap. The long run selected 8 layers.
+
+### Why pause tuning this configuration?
+
+The long test now measures a 256 MiB contiguous GPU sum before loading weights. It reports the median input rate over ten timed reads after three warmups. The local result was 98.52 GB/s. This is a synthetic comparison point, not a hardware maximum.
+
+Estimate weight traffic by counting the quantized target parameters once per verification block, plus the prediction head and its share of the embedding projection once per proposed token. At the observed acceptance, this gives an estimated 69.62 GB/s during generation and 95.38 GB/s at 75 tokens/s. The estimate omits state, activations and repeated reads, and cache reuse can reduce physical traffic. It does not measure DRAM counters.
+
+The target would consume about 97% of the synthetic read rate for weights alone. Further scheduling changes seem unlikely to close that gap on this machine. Revisit if draft acceptance improves or the decoder can move fewer bytes while preserving reference choices. Test other Macs with the same commands above before drawing conclusions about their performance.

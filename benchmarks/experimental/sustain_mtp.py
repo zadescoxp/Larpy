@@ -23,6 +23,40 @@ PROMPTS = [
 ]
 
 
+def read_probe(mx):
+    """Time a large contiguous GPU reduction. This is a proxy, not peak DRAM speed."""
+    import statistics
+
+    data = mx.arange(64 * 1024**2, dtype=mx.uint32)
+    mx.eval(data)
+    samples = []
+    for i in range(13):
+        start = time.perf_counter()
+        mx.eval(mx.sum(data, stream=mx.gpu))
+        elapsed = time.perf_counter() - start
+        if i >= 3:
+            samples.append(data.nbytes / elapsed / 1e9)
+    return round(statistics.median(samples), 2)
+
+
+def traffic(decoder, rows, read_gbps):
+    """Estimate one parameter pass per target block and per draft step."""
+    from mlx.utils import tree_flatten
+
+    def size(module):
+        return sum(v.nbytes for _, v in tree_flatten(module.parameters()))
+
+    target = size(decoder.model.model)
+    embedding = decoder.model.model.embed_tokens
+    draft = size(decoder.head) + size(embedding) * decoder.vocab // embedding.weight.shape[0]
+    total = sum(target * r["blocks"] + draft * r["proposed"] for r in rows)
+    seconds = sum(r["decode_s"] for r in rows)
+    tokens = sum(r["tokens"] - 1 for r in rows)
+    return dict(read_probe_GBs=read_gbps, target_bytes=target, draft_bytes=draft,
+                estimated_GBs=round(total / seconds / 1e9, 2),
+                estimated_GBs_at_75=round(total * 75 / tokens / 1e9, 2))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mtp", type=Path, default=ROOT / "build/q35/mtp.safetensors")
@@ -56,10 +90,16 @@ def main():
         from larpy.qwen35 import PredictionHead, Speculator
         from scripts.test_qwen35 import NAME, reference
 
-        mx.set_cache_limit(64 * 1024**2)
+        from larpy.mlx_worker import configure_metal
+
+        schedule = configure_metal(mx)
+        read_gbps = read_probe(mx)
+        mx.clear_cache()
         path = next(m.path for m in scan() if m.name == NAME and m.chat)
         model, tokenizer = load(Path(path))
         decoder = Speculator(model, PredictionHead(model, args.mtp))
+
+        decoder.schedule = schedule
 
         def encode(text):
             return tokenizer.apply_chat_template(
@@ -92,6 +132,7 @@ def main():
             verify_tokens(tokens, choices)
             row["sha256"] = hashlib.sha256(tokenizer.decode(tokens).encode()).hexdigest()
         result = dict(model=NAME, runs=rows, verified=rates(rows), budget=block_budget(rows),
+                      metal=schedule.stats(), traffic=traffic(decoder, rows, read_gbps),
                       initial_swap_MiB=initial["swap_MiB"],
                       peak_swap_MiB=max(s["swap_MiB"] for s in samples),
                       peak_pressure=max(s["pressure"] for s in samples),

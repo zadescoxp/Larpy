@@ -1,0 +1,85 @@
+{
+  "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+  "runs": [
+    {
+      "prompt": "Write a 1500-word beginner's guide to reading a weather map, including worked examples.",
+      "tokens": 512,
+      "stream_tps": 54.39,
+      "decode_s": 9.395409583999992,
+      "wall_s": 9.528827542000045,
+      "accepted": 273,
+      "proposed": 475,
+      "blocks": 238,
+      "sha256": "8d666a047af4b70dc34b5b3e97c04382ea6ce7186fe4a8006172bc0713f9a3b4"
+    },
+    {
+      "prompt": "Write a complete Python implementation of an LRU cache with time-based expiry, then a comprehensive unittest suite with at least ten cases and detailed explanations.",
+      "tokens": 512,
+      "stream_tps": 56.68,
+      "decode_s": 9.015254916999993,
+      "wall_s": 9.238653292000038,
+      "accepted": 274,
+      "proposed": 472,
+      "blocks": 237,
+      "sha256": "fe2096e95d2ff478b2af4381eaa1c59cde380aed9c0f9bed20f1dc64e450e6e0"
+    },
+    {
+      "prompt": "Prepare a detailed ten-day itinerary for visiting a fictional city. Give a morning, afternoon and evening plan for each day and explain all your choices.",
+      "tokens": 512,
+      "stream_tps": 53.19,
+      "decode_s": 9.60626508300004,
+      "wall_s": 9.822871082999995,
+      "accepted": 259,
+      "proposed": 504,
+      "blocks": 252,
+      "sha256": "1799d8b78267bb4defd2a52d5248bcdd39d7660a1e8f722a36df9f29110f3080"
+    },
+    {
+      "prompt": "Write a Python CSV streaming parser from scratch. Include detailed comments, edge cases, tests and a walkthrough of the algorithm.",
+      "tokens": 512,
+      "stream_tps": 54.84,
+      "decode_s": 9.318865167000013,
+      "wall_s": 9.543937083999992,
+      "accepted": 272,
+      "proposed": 477,
+      "blocks": 239,
+      "sha256": "53827b2f8acdeeb963cc0ac511c09c69d70570eb383c3fce85b340345f1c0429"
+    }
+  ],
+  "verified": {
+    "decode_tps": 54.75,
+    "wall_tps": 53.7,
+    "median_tps": 54.615,
+    "minimum_tps": 53.19,
+    "runs_at_75": 0,
+    "trials": 4
+  },
+  "budget": {
+    "tokens_per_block": 2.116,
+    "ms_per_block": 38.65,
+    "target_tps": 75,
+    "required_ms_per_block": 28.21
+  },
+  "metal": {
+    "device": "Apple M4",
+    "cache_mib": 64,
+    "stride": 8,
+    "calibrated": true,
+    "median_ms": {
+      "8": 37.068,
+      "4": 39.645,
+      "16": 37.866
+    }
+  },
+  "traffic": {
+    "read_probe_GBs": 98.52,
+    "target_bytes": 2367118848,
+    "draft_bytes": 162228224,
+    "estimated_GBs": 69.62,
+    "estimated_GBs_at_75": 95.38
+  },
+  "initial_swap_MiB": 0.0,
+  "peak_swap_MiB": 0.0,
+  "peak_pressure": 1,
+  "peak_mlx_bytes": 2793924490
+}
