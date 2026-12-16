@@ -1,0 +1,47 @@
+{
+  "description": "Measure verification cost with recorded drafts. This is not generation speed.",
+  "reference": "qwen35-0.8b-mixed.json",
+  "rows": [
+    {
+      "prompt": 0,
+      "blocks": 238,
+      "sha256": "fa8b5df41ee3f7c0490d32e1779dd66483bbf5f5dede7c75ea01d7005a152349",
+      "replay_ms_per_block": 7.357,
+      "budget_ms_per_block": 7.157
+    },
+    {
+      "prompt": 1,
+      "blocks": 214,
+      "sha256": "9c9ec6d537fa209e781ac2f2ccc711b564753bfbf9839a6afdad09027ede8a08",
+      "replay_ms_per_block": 7.403,
+      "budget_ms_per_block": 7.96
+    },
+    {
+      "prompt": 2,
+      "blocks": 252,
+      "sha256": "7b279fb755d74bca267413309960612153ac17f1dfa5d19910cb16c6374a7d55",
+      "replay_ms_per_block": 8.135,
+      "budget_ms_per_block": 6.759
+    },
+    {
+      "prompt": 3,
+      "blocks": 239,
+      "sha256": "a713d991ab4701a9de96cca16fa0dcf29e7f932b9e40d043bacc44207bdfc694",
+      "replay_ms_per_block": 10.826,
+      "budget_ms_per_block": 7.127
+    }
+  ],
+  "metal": {
+    "device": "Apple M4",
+    "cache_mib": 64,
+    "stride": 8,
+    "calibrated": true,
+    "median_ms": {
+      "8": 7.711,
+      "4": 7.598,
+      "16": 7.586
+    }
+  },
+  "peak_pressure": 1,
+  "final_thermal": "nominal"
+}
