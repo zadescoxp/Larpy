@@ -43,7 +43,7 @@ Initial experiments with ordinary batched verification changed token choices, in
 
 The live worker reused 645 prompt tokens. The cached and fresh follow-up had identical text, with first text at 0.965 and 5.614 seconds respectively. The draft adds prefill and loading work, which can outweigh faster decoding for short answers. The first native desktop smoke test stopped on a macOS memory warning. A retry after recovery passed with the guard active. Choose Low memory to release the draft and use only the target.
 
-See the [local calibration instructions](../../README.md#optional-speculative-decoding-for-qwen3-8b). The profile is tied to the local environment and is excluded from the repository.
+See the [local calibration instructions](../../ADVANCED.md#optional-speculative-decoding-for-qwen3-8b). The profile is tied to the local environment and is excluded from the repository.
 
 ## Checking a sustained 40 tokens/s
 

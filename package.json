@@ -1,7 +1,7 @@
 {
   "name": "larpy-desktop",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "scripts": {
     "build": "esbuild ui/main.jsx --bundle --minify --loader:.woff=file --loader:.woff2=file --outdir=larpy/ui --asset-names=[name] --define:process.env.NODE_ENV='\"production\"'"
   },

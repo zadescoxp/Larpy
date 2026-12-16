@@ -24,7 +24,7 @@ Each engine produced stable text across rounds. On computing history, the first 
 
 ## Reproduce
 
-Use the [setup instructions](../../README.md#experimental-qwen35-4b-metal-decoder) with MLX-LM 0.32.2 and MLX 0.32.5. Run from the project root with the MLX interpreter. The benchmark writes a separate result file. It samples macOS pressure and swap and cancels on a warning or over 192 MiB of swap growth. This guard belongs to the benchmark only.
+Use the [setup instructions](../../ADVANCED.md#experimental-qwen35-4b-metal-decoder) with MLX-LM 0.32.2 and MLX 0.32.5. Run from the project root with the MLX interpreter. The benchmark writes a separate result file. It samples macOS pressure and swap and cancels on a warning or over 192 MiB of swap growth. This guard belongs to the benchmark only.
 
 ```sh
 python3 benchmarks/experimental/compare_mtp.py --output build/q35/retest.json

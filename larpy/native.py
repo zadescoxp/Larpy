@@ -17,9 +17,10 @@ def interpreter():
         return None
     if getattr(sys, "frozen", False):
         location = ROOT / "mlx-python.txt"
-        if not location.is_file():
-            return None
-        python = Path(location.read_text().strip())
+        if location.is_file():
+            python = Path(location.read_text().strip())
+        else:
+            python = Path.home() / "Library/Application Support/Larpy/mlx/bin/python"
     elif importlib.util.find_spec("mlx_lm"):
         return Path(sys.executable)
     else:
