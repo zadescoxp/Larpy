@@ -1,6 +1,22 @@
 # Qwen3.5 4-bit on an M4 MacBook Air with 16 GB
 
-## 0.8B mixed-precision prediction head
+## 0.8B Metal verification kernels
+
+The [combined run](qwen35-0.8b-conv.json) averaged **283.71 tokens/s** across four consecutive 512-token replies. Stock MLX averaged 177.76 tokens/s in the same session. All 2,048 greedy token IDs matched stock. Only one of four replies reached the sustained goal of 300 tokens/s.
+
+| Stage | Aggregate tokens/s | Weather guide | LRU cache | Itinerary | CSV parser |
+|---|---:|---:|---:|---:|---:|
+| [Mixed draft](qwen35-0.8b-mixed.json) | 267.97 | 266.11 | 292.93 | 249.94 | 266.33 |
+| [Compact checkpoints](qwen35-0.8b-delta.json) | 276.23 | 275.18 | 296.55 | 257.45 | 278.54 |
+| [Plus fused convolution](qwen35-0.8b-conv.json) | 283.71 | 280.80 | 312.26 | 264.09 | 281.81 |
+
+These are separate sessions on one Mac. The combined run reached 279.02 tokens/s including prompt processing. Peak MLX allocation was 632.4 MB, swap stayed at zero and macOS reported nominal thermal state at both endpoints. The slowest reply took about 7.68 ms per verification block. At the same acceptance rate, 300 tokens/s would require 6.76 ms. These results do not establish a hardware ceiling.
+
+The 0.8B two-draft path saves one complete recurrent state and replays only accepted updates from the remaining positions. This avoids writing two full state copies across 18 layers, or 36 MiB per three-token block before counting the smaller updates. A second kernel combines history assembly, depthwise convolution and SiLU. Local checks compare the optimized operations with the original operations before use. The worker falls back on a mismatch and retains its per-device dispatch calibration.
+
+Use the sustained benchmark command below to run the current implementation. To check rollback and convolution independently, run `.mlx-env/bin/python -m unittest discover -s tests -p 'test_tiny_metal.py'`.
+
+## Earlier 0.8B mixed-precision prediction head
 
 The [consecutive benchmark](qwen35-0.8b-mixed.json) measured **267.97 tokens/s** across four 512-token replies. Stock MLX reached 176.36 tokens/s in the same session. All 2,048 greedy tokens matched. The individual rates were 266.11, 292.93, 249.94 and 266.33 tokens/s. No reply reached 300. Prompt-inclusive throughput was 263.68 tokens/s. Thermal state went from nominal to fair over the full session including the stock checks, with normal memory pressure and zero swap.
 
