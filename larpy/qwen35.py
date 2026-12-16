@@ -185,7 +185,7 @@ class Decoder:
 class PredictionHead(nn.Module):
     """One-layer MTP draft model sharing the target's token embeddings."""
 
-    def __init__(self, model, path):
+    def __init__(self, model, path, *, compact=False):
         from mlx_lm.models.qwen3_5 import DecoderLayer
 
         super().__init__()
@@ -200,7 +200,19 @@ class PredictionHead(nn.Module):
         weights = mx.load(path, format="safetensors")
         # Upstream Qwen RMSNorm stores a residual relative to one.
         self.load_weights([(k, v + 1 if v.ndim == 1 else v) for k, v in weights.items()])
-        nn.quantize(self, bits=4, group_size=64)
+        # A more precise fusion and attention pass reduces rejected proposals
+        # on 0.8B. Keep the larger draft MLP and the target at four bits.
+        self.mixed = False
+        if width == 1024 and not compact:
+            budget = mx.device_info().get("max_recommended_working_set_size", 0)
+            # Allow room for both source tensors and the quantized copy.
+            self.mixed = budget - mx.get_active_memory() >= sum(v.nbytes for v in weights.values())
+        if self.mixed:
+            self.fc = self.fc.to_quantized(bits=8, group_size=64)
+            nn.quantize(self.layers[0].self_attn, bits=8, group_size=64)
+            nn.quantize(self.layers[0].mlp, bits=4, group_size=64)
+        else:
+            nn.quantize(self, bits=4, group_size=64)
         self.eval()
         mx.eval(self.parameters())
 
