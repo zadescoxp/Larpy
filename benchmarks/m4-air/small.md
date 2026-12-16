@@ -1,6 +1,22 @@
 # Qwen3.5 4-bit on an M4 MacBook Air with 16 GB
 
-## Consecutive runs with the smaller draft vocabulary
+## 0.8B mixed-precision prediction head
+
+The [consecutive benchmark](qwen35-0.8b-mixed.json) measured **267.97 tokens/s** across four 512-token replies. Stock MLX reached 176.36 tokens/s in the same session. All 2,048 greedy tokens matched. The individual rates were 266.11, 292.93, 249.94 and 266.33 tokens/s. No reply reached 300. Prompt-inclusive throughput was 263.68 tokens/s. Thermal state went from nominal to fair over the full session including the stock checks, with normal memory pressure and zero swap.
+
+The 0.8B draft now uses 8-bit fusion and attention with a 4-bit MLP. Metal working-set headroom must cover the size of the source head or Larpy retains the compact 4-bit draft. The target stays at 4 bits and scores the full vocabulary. The mixed head required 943 verification blocks, down from 999 with the earlier compact head. Peak MLX allocation rose by 4.5 MiB to 632.4 MB. The 3.6% increase over the earlier 258.70 tokens/s comes from separate sessions on one Mac.
+
+[Recorded draft replay](qwen35-0.8b-replay.json) removed the proposal pass during timed decoding. The remaining verification loop exceeded its time budget on three prompts. The last replay was slower than live decoding in the separate benchmark, so these measurements cannot establish a hardware ceiling or isolate an exact draft cost. Replay is a diagnostic only.
+
+To reproduce after [setup](../../ADVANCED.md#experimental-qwen35-metal-decoder), run each command separately from a nominal thermal state. Append `--compact-head` and use a fresh output path for the older draft.
+
+```sh
+head="$HOME/Library/Application Support/Larpy/mtp-0.8B.safetensors"
+.mlx-env/bin/python benchmarks/experimental/small_mtp.py 0.8B --head "$head" --sustained --output mixed.json
+.mlx-env/bin/python benchmarks/experimental/replay_tiny.py --head "$head" --output replay.json
+```
+
+## Earlier consecutive runs with the smaller draft vocabulary
 
 The updated small-model path submits draft work while the CPU builds the verification graph. It scores 32,768 draft candidates and all 248,320 target tokens. The 4B path is unchanged. The worker still calibrates its Metal dispatch interval locally and sizes its idle cache for the device.
 
